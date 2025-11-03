@@ -1,0 +1,200 @@
+/* StatusMessages.css */
+
+/* Loading Container */
+.status-loading-container {
+    background-color: #3a3a1a;
+    color: #fbbf24;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 10px;
+    text-align: center;
+    border: 1px solid #78350f;
+    position: relative;
+    overflow: hidden;
+}
+
+/* Shimmer Animation Background */
+.status-shimmer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.2), transparent);
+    z-index: 1;
+}
+
+/* Content Container */
+.status-content {
+    display: inline-flex;
+    align-items: center;
+    gap: 15px;
+    position: relative;
+    z-index: 2;
+}
+
+/* Spinner */
+.status-spinner {
+    width: 24px;
+    height: 24px;
+    border: 3px solid #78350f;
+    border-top: 3px solid #fbbf24;
+    border-radius: 50%;
+}
+
+/* Loading Text */
+.status-loading-text {
+    font-size: 16px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Dots Animation */
+.status-dots {
+    display: inline-block;
+    width: 20px;
+    text-align: left;
+}
+
+/* Progress Bar Container */
+.status-progress-container {
+    margin-top: 15px;
+    height: 6px;
+    background-color: rgba(120, 53, 15, 0.3);
+    border-radius: 3px;
+    overflow: hidden;
+    position: relative;
+    z-index: 2;
+}
+
+/* Progress Bar Fill */
+.status-progress-bar {
+    height: 100%;
+    background-color: #fbbf24;
+    border-radius: 3px;
+    width: 0%;
+    box-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+}
+
+/* Status Text */
+.status-text {
+    margin-top: 10px;
+    font-size: 12px;
+    opacity: 0.7;
+    position: relative;
+    z-index: 2;
+}
+
+/* Error Container - ARREGLO DE OVERFLOW */
+.status-error-container {
+    background-color: #450a0a;
+    color: #fca5a5;
+    padding: 10px;
+    border-radius: 5px;
+    margin-bottom: 10px;
+    text-align: center;
+    border: 1px solid #7f1d1d;
+    position: relative; /* ← Necesario para contener el pseudo-elemento */
+}
+
+/* Error Title */
+.status-error-title {
+    font-weight: bold;
+    margin-bottom: 10px;
+    position: relative; /* ← Para que esté encima de la animación */
+    z-index: 2; /* ← Prioridad visual */
+}
+
+/* Retry Button */
+.status-retry-button {
+    margin-top: 10px;
+    padding: 5px 15px;
+    background-color: #007bff;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    position: relative; /* ← Para que esté encima de la animación */
+    z-index: 2; /* ← Prioridad visual */
+}
+
+.status-retry-button:hover {
+    background-color: #0056b3;
+}
+
+/* Si hay animación problemática en error, controlarla aquí */
+.status-error-container::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 5px;
+    background: linear-gradient(45deg, 
+        transparent, 
+        rgba(239, 68, 68, 0.2), 
+        transparent
+    );
+    background-size: 200% 200%; /* ← Reducir de 300% a 200% */
+    animation: errorGlow 3s ease-in-out infinite;
+    z-index: 1;
+    pointer-events: none;
+}
+
+@keyframes errorGlow {
+    0%, 100% { 
+        background-position: 0% 50%; 
+        opacity: 0.3;
+    }
+    50% { 
+        background-position: 100% 50%; 
+        opacity: 0.6;
+    }
+}
+/* Empty State Container */
+.status-empty-container {
+    text-align: center;
+    padding: 40px;
+    color: #a0a0a0;
+    background-color: #1a1a1a;
+    border-radius: 8px;
+    border: 1px solid #2a2a2a;
+}
+
+.status-empty-title {
+    margin-bottom: 10px;
+}
+
+.status-empty-subtitle {
+    margin-bottom: 20px;
+}
+
+.status-empty-list {
+    list-style: none;
+    padding: 0;
+    margin-bottom: 20px;
+}
+
+.status-empty-list li {
+    margin: 5px 0;
+}
+
+/* Load All Button */
+.status-load-all-button {
+    margin-top: 15px;
+    padding: 10px 20px;
+    background-color: #007bff;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.status-load-all-button:hover {
+    background-color: #0056b3;
+}

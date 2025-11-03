@@ -1,0 +1,428 @@
+/* SuccessModal.css - Estilos para el modal de éxito */
+
+/* Overlay de fondo */
+.success-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.9);
+    z-index: 100000;
+    cursor: pointer;
+    animation: fadeIn 0.2s ease-out;
+    backdrop-filter: blur(8px);
+}
+
+/* Contenedor principal del modal */
+.success-modal {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 100001;
+    background: linear-gradient(145deg, #1a1a1a 0%, #0d0d0d 100%);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 16px;
+    box-shadow: 
+        0 10px 30px rgba(0, 0, 0, 0.8), 
+        0 0 20px rgba(16, 185, 129, 0.1),
+        0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+    max-width: 480px;
+    width: 90%;
+    animation: slideInSuccess 0.3s ease-out;
+    overflow: hidden;
+}
+
+/* Efecto de brillo superior */
+.success-modal::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, 
+        transparent,
+        rgba(16, 185, 129, 0.8),
+        transparent
+    );
+    animation: shimmer 2s infinite;
+}
+
+/* Header del modal */
+.success-modal-header {
+    text-align: center;
+    padding: 30px 30px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, transparent 100%);
+}
+
+/* Icono de éxito */
+.success-icon {
+    font-size: 72px;
+    margin-bottom: 16px;
+    animation: bounceIn 0.5s ease-out;
+    filter: drop-shadow(0 2px 8px rgba(16, 185, 129, 0.2));
+    display: inline-block;
+}
+
+/* Título del modal */
+.success-modal-header h3 {
+    color: #10b981;
+    font-size: 24px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.5px;
+    text-shadow: 0 1px 4px rgba(16, 185, 129, 0.15);
+}
+
+/* Cuerpo del modal */
+.success-modal-body {
+    padding: 30px;
+}
+
+/* Filas de información */
+.success-info-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    transition: all 0.3s ease;
+}
+
+.success-info-row:last-child {
+    border-bottom: none;
+}
+
+.success-info-row:hover {
+    background: rgba(16, 185, 129, 0.05);
+    margin: 0 -15px;
+    padding-left: 15px;
+    padding-right: 15px;
+    border-radius: 8px;
+}
+
+/* Etiquetas */
+.success-label {
+    color: #888;
+    font-size: 14px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    min-width: 100px;
+}
+
+/* Valores */
+.success-value {
+    color: #fff;
+    font-size: 16px;
+    font-weight: 500;
+    flex: 1;
+    margin-left: 20px;
+    word-break: break-all;
+}
+
+/* ID específico */
+.success-value-id {
+    font-size: 18px;
+    font-weight: 600;
+    font-family: 'Courier New', monospace;
+    color: #10b981;
+    background: rgba(16, 185, 129, 0.1);
+    padding: 4px 8px;
+    border-radius: 4px;
+}
+
+/* Contenedor de valor con botón */
+.success-value-container {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    justify-content: flex-end;
+}
+
+/* Botón de copiar */
+.copy-btn {
+    padding: 6px 14px;
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #10b981;
+    border: 1px solid rgba(16, 185, 129, 0.5);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    min-width: 100px;
+    justify-content: center;
+}
+
+.copy-btn:hover {
+    background-color: rgba(16, 185, 129, 0.15);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(16, 185, 129, 0.15);
+}
+
+.copy-btn.copied {
+    background-color: #10b981;
+    color: #fff;
+    border-color: #10b981;
+}
+
+.copy-btn.copied:hover {
+    background-color: #0d9668;
+}
+
+/* Badge de auto-generado */
+.auto-generated-badge {
+    margin-left: 12px;
+    padding: 4px 10px;
+    background-color: rgba(16, 185, 129, 0.15);
+    color: #10b981;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    display: inline-block;
+    animation: fadeIn 0.5s ease-out 0.3s both;
+}
+
+/* Footer del modal */
+.success-modal-footer {
+    padding: 24px 30px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: center;
+    background: linear-gradient(135deg, transparent 0%, rgba(16, 185, 129, 0.05) 100%);
+}
+
+/* Botón principal */
+.success-modal-footer .btn-primary {
+    padding: 14px 40px;
+    background: linear-gradient(135deg, #10b981 0%, #0d9668 100%);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.15);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    position: relative;
+    overflow: hidden;
+}
+
+.success-modal-footer .btn-primary::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    transform: translate(-50%, -50%);
+    transition: width 0.6s, height 0.6s;
+}
+
+.success-modal-footer .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 
+        0 4px 12px rgba(16, 185, 129, 0.2),
+        0 0 20px rgba(16, 185, 129, 0.08) inset;
+    background: linear-gradient(135deg, #0d9668 0%, #047857 100%);
+}
+
+.success-modal-footer .btn-primary:hover::before {
+    width: 300px;
+    height: 300px;
+}
+
+.success-modal-footer .btn-primary:active {
+    transform: translateY(0);
+    box-shadow: 0 1px 4px rgba(16, 185, 129, 0.1);
+}
+
+/* Animaciones */
+@keyframes fadeIn {
+    from { 
+        opacity: 0; 
+    }
+    to { 
+        opacity: 1; 
+    }
+}
+
+@keyframes slideInSuccess {
+    from {
+        opacity: 0;
+        transform: translate(-50%, -45%) scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+}
+
+@keyframes bounceIn {
+    0% {
+        transform: scale(0) rotate(-180deg);
+        opacity: 0;
+    }
+    50% {
+        transform: scale(1.1) rotate(10deg);
+    }
+    100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+    }
+}
+
+@keyframes shimmer {
+    0%, 100% {
+        transform: translateX(-100%);
+    }
+    50% {
+        transform: translateX(100%);
+    }
+}
+
+@keyframes borderGlow {
+    0%, 100% {
+        box-shadow: 
+            0 10px 30px rgba(0, 0, 0, 0.8),
+            0 0 20px rgba(16, 185, 129, 0.1),
+            0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+    }
+    50% {
+        box-shadow: 
+            0 10px 30px rgba(0, 0, 0, 0.8),
+            0 0 25px rgba(16, 185, 129, 0.15),
+            0 0 0 1px rgba(16, 185, 129, 0.1) inset;
+    }
+}
+
+/* Aplicar animación de brillo al modal */
+.success-modal {
+    animation: slideInSuccess 0.3s cubic-bezier(0.16, 1, 0.3, 1), borderGlow 3s infinite;
+}
+
+/* Responsive para dispositivos móviles */
+@media (max-width: 480px) {
+    .success-modal {
+        width: 95%;
+        max-width: none;
+        border-radius: 12px;
+    }
+    
+    .success-modal-header {
+        padding: 24px 20px 16px;
+    }
+    
+    .success-icon {
+        font-size: 56px;
+    }
+    
+    .success-modal-header h3 {
+        font-size: 20px;
+    }
+    
+    .success-modal-body {
+        padding: 20px;
+    }
+    
+    .success-info-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 14px 0;
+    }
+    
+    .success-info-row:hover {
+        margin: 0;
+        padding-left: 0;
+        padding-right: 0;
+    }
+    
+    .success-label {
+        min-width: auto;
+        font-size: 12px;
+    }
+    
+    .success-value {
+        margin-left: 0;
+        font-size: 15px;
+        width: 100%;
+    }
+    
+    .success-value-container {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .copy-btn {
+        width: 100%;
+        margin-top: 8px;
+    }
+    
+    .auto-generated-badge {
+        display: inline-block;
+        margin-left: 0;
+        margin-top: 8px;
+    }
+    
+    .success-modal-footer {
+        padding: 20px;
+    }
+    
+    .success-modal-footer .btn-primary {
+        padding: 12px 24px;
+        font-size: 14px;
+        width: 100%;
+    }
+}
+
+/* Tema oscuro mejorado */
+@media (prefers-color-scheme: dark) {
+    .success-modal {
+        background: linear-gradient(145deg, #0f0f0f 0%, #000000 100%);
+    }
+    
+    .success-modal-header {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, transparent 100%);
+    }
+}
+
+/* Efectos adicionales para mejorar la experiencia */
+.success-modal * {
+    box-sizing: border-box;
+}
+
+/* Scrollbar personalizado si el contenido es muy largo */
+.success-modal-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+.success-modal-body::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 3px;
+}
+
+.success-modal-body::-webkit-scrollbar-thumb {
+    background: rgba(16, 185, 129, 0.5);
+    border-radius: 3px;
+}
+
+.success-modal-body::-webkit-scrollbar-thumb:hover {
+    background: rgba(16, 185, 129, 0.7);
+}
