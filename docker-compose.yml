@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  postgres:
+    container_name: ritrack
+    image: postgres:15
+    environment:
+      POSTGRES_USER: ritrack
+      POSTGRES_PASSWORD: Ritrack_0$
+      POSTGRES_DB: ritrack_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
