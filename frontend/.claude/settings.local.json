@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run lint)",
+      "Bash(npm run build)",
+      "Read(//c/Users/usuario/Desktop/ArendelAll/WebArendel/backend/**)",
+      "Bash(./mvnw.cmd spring-boot:run)",
+      "Bash(npm run dev)",
+      "Bash(netstat -ano)",
+      "Bash(findstr :8080)",
+      "Bash(tasklist)",
+      "Bash(findstr 15892)",
+      "Bash(curl -s http://localhost:8080/actuator/health)",
+      "Bash(curl -s http://localhost:8080/api/v1/health)",
+      "Bash(taskkill /PID 15892 /F)",
+      "Bash(cmd.exe //c \"taskkill /PID 15892 /F\")",
+      "Bash(curl -v -X OPTIONS http://localhost:8080/api/v1/auth/login -H \"Origin: http://localhost:5176\" -H \"Access-Control-Request-Method: POST\")",
+      "Bash(findstr \":517\")",
+      "Bash(cmd.exe //c \"taskkill /PID 34416 /F & taskkill /PID 15676 /F & taskkill /PID 7204 /F & taskkill /PID 24280 /F\")",
+      "Bash(cmd.exe //c \"taskkill /PID 37248 /F\")",
+      "Bash(findstr LISTENING)",
+      "Read(//c/Users/usuario/Desktop/ArendelAll/WebArendel/**)",
+      "Bash(findstr 12912)",
+      "Read(//c/Users/usuario/Desktop/ArendelAll/**)",
+      "Bash(curl -X PUT \"http://localhost:8080/api/v1/riders/4199760\" -H \"Content-Type: application/json\" -d \"{\"\"fields\"\":{\"\"operational_phone_number\"\":\"\"+3465911170\"\"}}\")",
+      "Bash(curl -s \"http://localhost:8080/api/v1/riders/4199760/details\")",
+      "Bash(taskkill /F /PID 12912)",
+      "Bash(cmd.exe //c \"taskkill /F /PID 12912\")",
+      "Bash(cat backend.log)",
+      "Bash(curl -s \"http://localhost:8080/api/v1/riders?company=lapalma&page=0&size=50\")",
+      "Bash(curl -s \"http://localhost:8080/api/v1/riders?company=lapalma\")",
+      "Bash(curl -s \"http://localhost:8080/api/v1/riders/filter?cityIds=914\")",
+      "Bash(pnpm install:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

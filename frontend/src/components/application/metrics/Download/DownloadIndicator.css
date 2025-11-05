@@ -1,0 +1,170 @@
+/* DownloadIndicator.css */
+
+/* Overlay oscuro */
+.download-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.75);
+  z-index: 99998;
+  backdrop-filter: blur(3px);
+}
+
+/* Indicador centrado */
+.download-indicator {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+  border: 2px solid #3b82f6;
+  border-radius: 16px;
+  padding: 40px 50px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9);
+  z-index: 99999;
+  min-width: 450px;
+}
+
+/* Header */
+.download-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.download-title {
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 8px 0;
+  letter-spacing: 0.5px;
+}
+
+.download-status {
+  color: #3b82f6;
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.download-status.success {
+  color: #22c55e;
+}
+
+.download-status.error {
+  color: #ef4444;
+}
+
+/* Barra de progreso */
+.download-progress-bar {
+  width: 100%;
+  height: 20px;
+  background-color: #2a2a2a;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 20px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5);
+  position: relative;
+}
+
+.download-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6 0%, #60a5fa 50%, #3b82f6 100%);
+  background-size: 200% 100%;
+  animation: shimmer 2s linear infinite;
+  border-radius: 10px;
+  transition: width 0.3s ease-out;
+  box-shadow: 
+    0 0 20px rgba(59, 130, 246, 0.5),
+    inset 0 2px 0 rgba(255, 255, 255, 0.2);
+  position: relative;
+}
+
+.download-progress-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: linear-gradient(to bottom, 
+    rgba(255, 255, 255, 0.3), 
+    transparent
+  );
+  border-radius: 10px 10px 0 0;
+}
+
+.download-progress-fill.success {
+  background: linear-gradient(90deg, #22c55e 0%, #4ade80 50%, #22c55e 100%);
+  box-shadow: 
+    0 0 20px rgba(34, 197, 94, 0.5),
+    inset 0 2px 0 rgba(255, 255, 255, 0.2);
+  animation: none;
+}
+
+.download-progress-fill.error {
+  background: linear-gradient(90deg, #ef4444 0%, #f87171 50%, #ef4444 100%);
+  box-shadow: 
+    0 0 20px rgba(239, 68, 68, 0.5),
+    inset 0 2px 0 rgba(255, 255, 255, 0.2);
+  animation: none;
+}
+
+/* Info de progreso */
+.download-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.download-percentage {
+  font-size: 36px;
+  font-weight: 800;
+  color: #3b82f6;
+  text-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+  letter-spacing: -1px;
+}
+
+.download-percentage.success {
+  color: #22c55e;
+  text-shadow: 0 0 20px rgba(34, 197, 94, 0.5);
+}
+
+.download-percentage.error {
+  color: #ef4444;
+  text-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+}
+
+.download-count {
+  color: #888;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Animación de shimmer */
+@keyframes shimmer {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+  .download-indicator {
+    min-width: 90%;
+    padding: 30px 25px;
+  }
+  
+  .download-title {
+    font-size: 20px;
+  }
+  
+  .download-percentage {
+    font-size: 28px;
+  }
+}
