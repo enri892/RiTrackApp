@@ -32,13 +32,11 @@ const decodeJWT = (token) => {
  */
 export const extractTenantsFromJWT = (token) => {
   if (!token) {
-    console.warn('[TenantUtils] No token provided');
     return [];
   }
 
   const payload = decodeJWT(token);
   if (!payload || !payload.tenants) {
-    console.warn('[TenantUtils] No tenants found in JWT');
     return [];
   }
 

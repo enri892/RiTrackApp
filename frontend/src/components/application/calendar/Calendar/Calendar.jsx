@@ -2,8 +2,9 @@ import React, { useState, useEffect } from "react";
 import CalendarComponent from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import "./Calendar.css";
+import { metricsApi } from "../../../../services/api";
 
-export const Calendar = ({ riderId, apiUrl }) => {
+export const Calendar = ({ riderId }) => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [dailyMetrics, setDailyMetrics] = useState(null);
   const [monthlyMetrics, setMonthlyMetrics] = useState([]);
@@ -25,27 +26,20 @@ export const Calendar = ({ riderId, apiUrl }) => {
 
     try {
       const formattedDate = formatDateForAPI(date);
-      const response = await fetch(
-        `${apiUrl}/metrics/daily/rider/${riderId}/day/${formattedDate}`
-      );
-
-      if (response.status === 404) {
-        setDailyMetrics(null);
-        setError("No hay datos para este día");
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error(`Error: ${response.status}`);
-      }
-
-      const data = await response.json();
+      const data = await metricsApi.getDailyMetrics(riderId, formattedDate);
       setDailyMetrics(data);
       setError(null);
     } catch (err) {
       console.error("Error fetching daily metrics:", err);
-      setError("Error cargando métricas del día");
-      setDailyMetrics(null);
+
+      // Check if it's a 404 (no data for this day)
+      if (err.status === 404) {
+        setDailyMetrics(null);
+        setError("No hay datos para este día");
+      } else {
+        setError("Error cargando métricas del día");
+        setDailyMetrics(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -59,33 +53,29 @@ export const Calendar = ({ riderId, apiUrl }) => {
       const firstDay = new Date(year, month, 1);
       const lastDay = new Date(year, month + 1, 0);
 
-      const response = await fetch(
-        `${apiUrl}/metrics/daily/rider/${riderId}/date-range?startDate=${formatDateForAPI(
-          firstDay
-        )}&endDate=${formatDateForAPI(lastDay)}`
+      const data = await metricsApi.getDailyMetricsRange(
+        riderId,
+        formatDateForAPI(firstDay),
+        formatDateForAPI(lastDay)
       );
 
-      if (response.status === 404) {
-        setMonthlyMetrics([]);
-        return;
-      }
-
-      if (response.ok) {
-        const data = await response.json();
-        // IMPORTANTE: Extraer el array 'content' del objeto paginado
-        if (data && data.content) {
-          setMonthlyMetrics(data.content);
-        } else if (Array.isArray(data)) {
-          setMonthlyMetrics(data);
-        } else {
-          setMonthlyMetrics([]);
-        }
+      // IMPORTANTE: Extraer el array 'content' del objeto paginado
+      if (data && data.content) {
+        setMonthlyMetrics(data.content);
+      } else if (Array.isArray(data)) {
+        setMonthlyMetrics(data);
       } else {
         setMonthlyMetrics([]);
       }
     } catch (err) {
       console.error("Error fetching month metrics:", err);
-      setMonthlyMetrics([]);
+
+      // If 404, it means no data for this month
+      if (err.status === 404) {
+        setMonthlyMetrics([]);
+      } else {
+        setMonthlyMetrics([]);
+      }
     }
   };
 

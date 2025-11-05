@@ -1,1 +1,17 @@
 @import './styles/variables.css';
+
+/* Tailwind CSS v4 */
+@import "tailwindcss";
+
+/* Tailwind CSS v4 - Theme customization */
+@theme {
+  /* Custom colors - Paleta HargosWeb (AZUL, no morado) */
+  --color-hargos-primary: #3b82f6;  /* blue-600 */
+  --color-hargos-light: #eff6ff;    /* blue-50 */
+  --color-hargos-dark: #1e293b;     /* gray-800 */
+}
+
+/* Dark mode configuration */
+.dark {
+  color-scheme: dark;
+}

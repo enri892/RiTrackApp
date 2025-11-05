@@ -14,14 +14,11 @@ import "./Map.css";
 import Filter from "../../filters/Filter";
 import RiderDetailModal from "../../riders/RiderDetailModal";
 
-import {
-  getApiConfig,
-  getCities,
-  getDefaultCenter,
-} from "../../../../config/companies";
 import { STATUS_COLORS, MAPBOX_TOKEN } from "../../../../utils/constants";
 import { getActiveCityIds } from "../../../../services/tenantService";
 import { getTenantActiveCities, getDefaultCenterForCities } from "../../../../utils/glovoCities";
+import { riderLocationsApi, ridersApi } from "../../../../services/api";
+import { getJWT, getTenantId } from "../../../../utils/auth";
 
 // ===================================================
 // Hook personalizado para mantener el tamaño del marcador constante
@@ -101,7 +98,7 @@ const NonScalingMarker = ({
   );
 };
 
-export default function RiderMap({ company }) {
+export default function RiderMap() {
   const [riders, setRiders] = useState([]);
   const [wsStatus, setWsStatus] = useState("Desconectado");
   const wsRef = useRef(null);
@@ -129,6 +126,9 @@ export default function RiderMap({ company }) {
   const [tenantCities, setTenantCities] = useState([]);
   const [loadingCities, setLoadingCities] = useState(true);
 
+  // ===== OPTIMIZACIÓN: Cache de GeoJSON =====
+  const geojsonCacheRef = useRef({});
+
   // Estados para personalización de polígonos con persistencia
   const [polygonColor, setPolygonColor] = useState(() => {
     return localStorage.getItem("polygonColor") || "#daa4d5ff";
@@ -137,38 +137,24 @@ export default function RiderMap({ company }) {
     return parseFloat(localStorage.getItem("polygonOpacity") || "0.08");
   });
 
-  const urls = getApiConfig(company);
-
   // ===== Cargar ciudades activas del tenant (MULTI-TENANT SAAS) =====
   useEffect(() => {
     const loadTenantCities = async () => {
       try {
-        console.log('[Map] 🏙️ Cargando ciudades activas del tenant...');
         setLoadingCities(true);
 
-        // Obtener IDs de ciudades activas del tenant
         const activeCityIds = await getActiveCityIds();
 
         if (!activeCityIds || activeCityIds.length === 0) {
-          console.error('[Map] ❌ No se encontraron ciudades activas para este tenant.');
-          console.error('[Map] ℹ️ Asegúrate de que el tenant haya completado el onboarding.');
-          console.error('[Map] ℹ️ El onboarding guarda las ciudades seleccionadas en localStorage.');
-
           alert('⚠️ No hay ciudades configuradas para este tenant.\n\nPor favor, completa el proceso de onboarding primero para seleccionar las ciudades que deseas monitorear.');
-
           setTenantCities([]);
           setLoadingCities(false);
           return;
         }
 
-        console.log('[Map] ✅ Active city IDs:', activeCityIds);
-
-        // Obtener configuración completa de cada ciudad desde glovoCities.js
         const cities = getTenantActiveCities(activeCityIds);
-        console.log('[Map] ✅ Loaded tenant cities:', cities);
 
         if (cities.length === 0) {
-          console.error('[Map] ❌ No se pudieron mapear las ciudades. IDs no válidos:', activeCityIds);
           alert('⚠️ Error: Las ciudades configuradas no son válidas.\n\nPor favor, contacta al administrador.');
           setTenantCities([]);
           setLoadingCities(false);
@@ -179,7 +165,6 @@ export default function RiderMap({ company }) {
         setLoadingCities(false);
 
       } catch (error) {
-        console.error('[Map] ❌ Error inesperado loading tenant cities:', error);
         setLoadingCities(false);
         setTenantCities([]);
       }
@@ -331,7 +316,6 @@ export default function RiderMap({ company }) {
 
       return null;
     } catch (error) {
-      console.error("Error geocodificando:", error);
       return null;
     }
   };
@@ -383,7 +367,7 @@ export default function RiderMap({ company }) {
         }
       }
     } catch (error) {
-      console.error("Error obteniendo ruta:", error);
+      // Error obteniendo ruta
     } finally {
       setLoadingRoute(false);
     }
@@ -436,12 +420,8 @@ export default function RiderMap({ company }) {
         return;
       }
 
-      const response = await fetch(`${urls.base}/riders/${riderId}/details`);
-      if (!response.ok) {
-        throw new Error(`Error: ${response.status}`);
-      }
-
-      const riderDetails = await response.json();
+      // ✅ MIGRADO A MULTI-TENANT: Usar ridersApi con autenticación automática
+      const riderDetails = await ridersApi.getDetails(riderId);
       setRiderDetailsCache((prev) => ({
         ...prev,
         [riderId]: riderDetails,
@@ -449,7 +429,6 @@ export default function RiderMap({ company }) {
 
       await processRiderRoute(riderDetails);
     } catch (error) {
-      console.error("Error obteniendo detalles del rider:", error);
       setLoadingRoute(false);
     }
   };
@@ -500,7 +479,12 @@ export default function RiderMap({ company }) {
 
     try {
       isConnectingRef.current = true;
-      const ws = new WebSocket(urls.ws);
+
+      // ✅ MULTI-TENANT: Construir WebSocket URL dinámicamente desde VITE_API_URL
+      const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+      const wsUrl = `${API_BASE_URL.replace('http', 'ws')}/ws/rider-locations-native`;
+
+      const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
       ws.onopen = async () => {
@@ -512,19 +496,12 @@ export default function RiderMap({ company }) {
         setActivePolygon(allCompanyPolygons);
 
         ws.send(JSON.stringify({ action: "subscribe_all" }));
-        try {
-          const response = await fetch(`${urls.base}/rider-locations/refresh`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-          });
 
-          if (response.ok) {
-            const result = await response.json();
-          }
+        try {
+          // ✅ MIGRADO A MULTI-TENANT: Usar riderLocationsApi con autenticación automática
+          await riderLocationsApi.refresh();
         } catch (error) {
-          console.error("Error en llamada al endpoint de refresh:", error);
+          // Error en refresh
         }
       };
 
@@ -552,7 +529,6 @@ export default function RiderMap({ company }) {
             if (selectedCity) {
               const ridersWithCityId = message.data.locations
                 .filter((rider) => {
-                  // Filtrar por cityIds válidas de la empresa
                   const riderCityId = rider.cityId || inferredCityId || selectedCity;
                   return validCityIds.includes(riderCityId);
                 })
@@ -601,7 +577,7 @@ export default function RiderMap({ company }) {
             }
           }
         } catch (error) {
-          // console.error('Error parsing WebSocket message:', error);
+          // Error parsing WebSocket message
         }
       };
 
@@ -630,7 +606,10 @@ export default function RiderMap({ company }) {
   };
 
   useEffect(() => {
-    connectWebSocket();
+    // ✅ MULTI-TENANT: Solo conectar cuando tenantCities esté cargado
+    if (tenantCities.length > 0 && !loadingCities) {
+      connectWebSocket();
+    }
 
     return () => {
       if (wsRef.current) {
@@ -639,7 +618,7 @@ export default function RiderMap({ company }) {
       }
       isConnectingRef.current = false;
     };
-  }, [company]);
+  }, [tenantCities, loadingCities]);
 
   useEffect(() => {
     const handleCenterMap = (event) => {
@@ -665,14 +644,49 @@ export default function RiderMap({ company }) {
   }, []);
 
   const handleCityClick = async (button) => {
+    // ⚡ OPTIMIZACIÓN 1: Cambiar ciudad INMEDIATAMENTE
     setSelectedCity(button.id);
-    setRiders([]);
     clearRoute();
     setRiderDetailsCache({});
 
+    // ✅ IMPORTANTE: Limpiar riders de otras ciudades
+    setRiders([]);
+
+    // ⚡ OPTIMIZACIÓN 2: Cambiar vista del mapa INMEDIATAMENTE (sin esperar)
+    if (mapRef.current && button.coords) {
+      mapRef.current.setView(button.coords, button.zoom || 12);
+    }
+
+    // ⚡ OPTIMIZACIÓN 3: Suscribir a WebSocket INMEDIATAMENTE
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(
+        JSON.stringify({
+          action: "subscribe_city",
+          city_id: button.id,
+        })
+      );
+    }
+
+    // ⚡ OPTIMIZACIÓN 4: Cargar polígonos con caché (sin await - en paralelo)
+    loadCityPolygons(button);
+
+    // ⚡ OPTIMIZACIÓN 5: Refresh en background (sin await - no bloquea)
+    riderLocationsApi.refresh().catch(() => {
+      // Error silencioso - no afecta la UI
+    });
+  };
+
+  // ⚡ Función auxiliar para cargar polígonos con caché
+  const loadCityPolygons = async (button) => {
     try {
-      const response = await fetch(button.geojson);
-      const geojsonData = await response.json();
+      let geojsonData = geojsonCacheRef.current[button.id];
+
+      // Si no está en caché, descargarlo
+      if (!geojsonData) {
+        const response = await fetch(button.geojson);
+        geojsonData = await response.json();
+        geojsonCacheRef.current[button.id] = geojsonData; // Guardar en caché
+      }
 
       if (geojsonData.type === "FeatureCollection" && geojsonData.features) {
         const polygonFeatures = geojsonData.features.filter(
@@ -693,41 +707,7 @@ export default function RiderMap({ company }) {
         setActivePolygon(allPolygons);
       }
     } catch (error) {
-      console.error("Error cargando GeoJSON:", error);
-    }
-
-    if (mapRef.current && button.coords) {
-      mapRef.current.setView(button.coords, button.zoom || 12);
-    }
-
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(
-        JSON.stringify({
-          action: "subscribe_city",
-          city_id: button.id,
-        })
-      );
-    }
-
-    try {
-      const response = await fetch(
-        `${urls.base}/rider-locations/refresh/city/${button.id}`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (response.ok) {
-        const result = await response.json();
-      }
-    } catch (error) {
-      console.error(
-        `Error en llamada al endpoint de refresh (${company}):`,
-        error
-      );
+      // Error cargando GeoJSON
     }
   };
 
@@ -763,7 +743,7 @@ export default function RiderMap({ company }) {
             });
           }
         } catch (error) {
-          console.error(`Error cargando GeoJSON para ${button.label}:`, error);
+          // Error cargando GeoJSON
         }
       }
     }
@@ -882,51 +862,39 @@ ${
   return (
     <div className="rider-map-container">
       <div className="sidebar">
-        <Filter company={company} selectedRiderIdFromMap={selectedRiderId} />
+        <Filter selectedRiderIdFromMap={selectedRiderId} />
       </div>
 
       <div className="city-buttons-container">
         <button
             className={`city-button ${selectedCity === null ? "active" : ""}`}
-            onClick={async () => {
+            onClick={() => {
+              // ⚡ OPTIMIZACIÓN: Todo sin await - en paralelo
               setSelectedCity(null);
-              setRiders([]);
               clearRoute();
               setRiderDetailsCache({});
 
-              const allCompanyPolygons = await loadAllPolygons();
-              setActivePolygon(allCompanyPolygons);
+              // Cargar polígonos en background (sin await)
+              loadAllPolygons().then(allPolygons => {
+                setActivePolygon(allPolygons);
+              });
 
+              // Cambiar vista del mapa INMEDIATAMENTE
               if (mapRef.current && tenantCities.length > 0) {
                 const activeCityIds = tenantCities.map(city => city.id);
                 const defaultCenter = getDefaultCenterForCities(activeCityIds);
                 mapRef.current.setView(defaultCenter, 10);
               }
 
+              // Suscribir WebSocket INMEDIATAMENTE
               if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
                 wsRef.current.send(JSON.stringify({ action: "subscribe_all" }));
               }
 
-              try {
-                const response = await fetch(
-                  `${urls.base}/rider-locations/refresh`,
-                  {
-                    method: "POST",
-                    headers: {
-                      "Content-Type": "application/json",
-                    },
-                  }
-                );
-
-                if (response.ok) {
-                  const result = await response.json();
-                }
-              } catch (error) {
-                console.error(
-                  `Error en llamada al endpoint de refresh (${company}):`,
-                  error
-                );
-              }
+              // Refresh en background (sin await)
+              riderLocationsApi.refresh().catch(() => {
+                // Error silencioso
+              });
             }}
           >
             TODAS
@@ -965,8 +933,8 @@ ${
             {selectedCity ? `Ciudad ${selectedCity}` : "Todas las ciudades"}
           </div>
           <div>
-            Empresa:{" "}
-            <span className="company-indicator">{company?.toUpperCase()}</span>
+            Ciudades:{" "}
+            <span className="company-indicator">{tenantCities.length} ACTIVAS</span>
           </div>
           {routeInfo && (
             <div
@@ -1517,7 +1485,6 @@ ${
           riderId={selectedRiderId}
           isOpen={modalOpen}
           onClose={() => setModalOpen(false)}
-          company={company}
         />
       )}
     </div>

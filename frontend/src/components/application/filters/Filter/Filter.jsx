@@ -13,13 +13,22 @@ import RiderCreateModal from "../../riders/RiderCreateModal";
 import Metrics from "../../metrics/Metrics";
 import ImportMetricsModal from "../../metrics/Import";
 import { useRidersFilter } from "../../hooks";
-import { getApiConfig } from "../../../../config/companies";
+import { ridersApi } from "../../../../services/api";
 import { getJWT, getTenantId } from "../../../../utils/auth";
 import { extractTenantsFromJWT } from "../../../../utils/tenantUtils";
+import { getActiveCityIds } from "../../../../services/tenantService";
+import { getTenantActiveCities } from "../../../../utils/glovoCities";
 
-function Filter({ company }) {
-  // ✅ Obtener información del tenant actual
+/**
+ * Filter Component - Main rider filtering and management interface
+ * FULLY DYNAMIC - No hardcoded company dependencies
+ */
+function Filter() {
+  // Get current tenant information from JWT
   const [currentTenant, setCurrentTenant] = React.useState(null);
+
+  // ✅ MULTI-TENANT: Ciudades activas del tenant
+  const [tenantCities, setTenantCities] = React.useState([]);
 
   React.useEffect(() => {
     const jwt = getJWT();
@@ -28,11 +37,29 @@ function Filter({ company }) {
       const tenants = extractTenantsFromJWT(jwt);
       const tenant = tenants.find(t => t.tenantId === parseInt(tenantId));
       setCurrentTenant(tenant);
+
+      // ✅ Cargar ciudades activas del tenant
+      loadTenantCities();
     }
   }, []);
-  // ✅ Usar el hook personalizado para toda la lógica
+
+  // ✅ Función para cargar ciudades activas del tenant
+  const loadTenantCities = async () => {
+    try {
+      const activeCityIds = await getActiveCityIds();
+      if (activeCityIds && activeCityIds.length > 0) {
+        const cities = getTenantActiveCities(activeCityIds);
+        setTenantCities(cities);
+      }
+    } catch (error) {
+      console.error('Error cargando ciudades del tenant:', error);
+      setTenantCities([]);
+    }
+  };
+
+  // Use the custom hook for all rider data logic
   const {
-    // Estados
+    // States
     riders,
     loading,
     error,
@@ -45,19 +72,21 @@ function Filter({ company }) {
     setIdRider,
     isFiltered,
 
-    // Funciones
+    // Functions
     exportModalState,
     closeExportModal,
     loadInitialData,
     filter,
-    clearFilters,
-    goToPage,
+    resetFilters,
+    changePage,
     setFormData,
     exportToCSV,
-  } = useRidersFilter(company);
+    updateSingleRider,
+    refresh,
+  } = useRidersFilter();
+
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [showMetricsModal, setShowMetricsModal] = useState(false);
-  const urls = getApiConfig(company);
   const [shouldSearchFromMap, setShouldSearchFromMap] = useState(false);
 
   // ✅ Effect para escuchar eventos del mapa
@@ -79,7 +108,6 @@ function Filter({ company }) {
   // ✅ Effect separado para ejecutar la búsqueda cuando el ID cambie desde el mapa
   React.useEffect(() => {
     if (shouldSearchFromMap && idrider) {
-      console.log("🔎 Ejecutando búsqueda automática para rider:", idrider);
       filter(true);
       setShouldSearchFromMap(false); // Reset flag
     }
@@ -93,40 +121,16 @@ function Filter({ company }) {
   const [createModalOpen, setCreateModalOpen] = useState(false); // ✅ NUEVO: Estado del modal crear
   const formRef = useRef(null);
 
-  // Agrega esta función dentro del componente Filter
+  // Refresh single rider after update
   const refreshSingleRider = async (riderId) => {
     try {
-      const response = await fetch(
-        `${urls.base}/riders/${riderId}/details?t=${Date.now()}`
-      );
-      if (response.ok) {
-        const updatedRider = await response.json();
-
-        // Actualizar el rider en el estado actual
-        setRiders((prevRiders) =>
-          prevRiders.map((rider) =>
-            rider.riderId === riderId
-              ? {
-                  ...rider,
-                  name: updatedRider.name,
-                  phone: updatedRider.phone,
-                  email: updatedRider.email,
-                  status: updatedRider.status,
-                  contractType: updatedRider.contractType,
-                  deliveredOrders:
-                    updatedRider.deliveries?.completedDeliveriesCount || 0,
-                  activeShiftStartedAt: updatedRider.activeShiftStartedAt,
-                }
-              : rider
-          )
-        );
-      }
+      await updateSingleRider(riderId);
     } catch (error) {
-      console.error("Error refrescando rider:", error);
+      console.error('[Filter] Error refreshing rider:', error);
     }
   };
 
-  // Agrega este useEffect para escuchar el evento
+  // Listen for refresh rider events
   React.useEffect(() => {
     const handleRefreshRider = (event) => {
       const riderId = event.detail.riderId;
@@ -137,10 +141,9 @@ function Filter({ company }) {
     return () => {
       window.removeEventListener("refreshRiderInGrid", handleRefreshRider);
     };
-  }, []);
+  }, [updateSingleRider]);
   // ✅ Función para manejar cambios en el formulario
   const handleFormChange = (e) => {
-    console.log("Form change:", e.target.name, "=", e.target.value);
     const { name, value } = e.target;
     setFormData((prevData) => ({
       ...prevData,
@@ -150,11 +153,9 @@ function Filter({ company }) {
 
   // ✅ Función para mostrar/ocultar formulario
   const toggleForm = () => {
-    console.log("🎭 Toggle form llamado. Estado actual:", formVisible);
 
     if (formVisible) {
       // Ocultar formulario
-      console.log("🔼 Ocultando formulario");
       const form = formRef.current;
       if (form) {
         gsap.to(form, {
@@ -164,7 +165,6 @@ function Filter({ company }) {
           ease: "power2.inOut",
           onComplete: () => {
             setFormVisible(false);
-            console.log("✅ Formulario ocultado");
           },
         });
       } else {
@@ -187,7 +187,6 @@ function Filter({ company }) {
               duration: 0.4,
               ease: "power2.inOut",
               onComplete: () => {
-                console.log("✅ Formulario mostrado");
               },
             }
           );
@@ -207,11 +206,9 @@ function Filter({ company }) {
 
   // ✅ NUEVO: Función para manejar acciones del menú
   const handleMenuAction = async (action) => {
-    console.log("Acción del menú:", action);
 
     switch (action) {
       case "create-rider":
-        console.log("Abriendo modal de crear rider...");
         setCreateModalOpen(true);
         break;
       case "export-all":
@@ -224,27 +221,23 @@ function Filter({ company }) {
         loadInitialData();
         break;
       case "settings":
-        console.log("Abrir configuración...");
         // Aquí puedes abrir un modal de configuración
         break;
       case "metrics":
         setShowMetricsModal(true);
         break;
       case "help":
-        console.log("Mostrar ayuda...");
         // Aquí puedes abrir documentación o modal de ayuda
         break;
       case "logout":
         await handleLogout();
         break;
       default:
-        console.log("Acción no reconocida:", action);
     }
   };
 
   const handleLogout = async () => {
     try {
-      console.log("🚪 Iniciando logout...");
 
       const response = await fetch(`http://localhost:8080/api/v1/auth/logout`, {
         method: "POST",
@@ -256,7 +249,6 @@ function Filter({ company }) {
 
       if (response.ok) {
         const result = await response.json();
-        console.log("✅ Logout exitoso:", result);
 
         // Limpiar cualquier estado local si es necesario
         localStorage.removeItem("formData");
@@ -289,11 +281,11 @@ function Filter({ company }) {
   };
 
   const handlePageChange = (page) => {
-    goToPage(page);
+    changePage(page);
   };
 
   const handleClearFilters = () => {
-    clearFilters();
+    resetFilters();
   };
 
   // Función para abrir el modal con detalles del rider
@@ -527,7 +519,8 @@ function Filter({ company }) {
               onFormChange={handleFormChange}
               onSearch={handleAdvancedSearch}
               onClearFilters={handleClearFilters}
-              company={company}
+              tenantCities={tenantCities}
+              tenantName={currentTenant?.tenantName || 'TENANT'}
             />
           )}
         </div>
@@ -560,7 +553,6 @@ function Filter({ company }) {
           <RidersGrid
             riders={riders}
             onRiderClick={handleRiderClick}
-            company={company}
           />
         </div>
       </div>
@@ -584,25 +576,26 @@ function Filter({ company }) {
         riderId={selectedRiderId}
         isOpen={modalOpen}
         onClose={handleCloseModal}
-        company={company}
       />
 
-      {/* ✅ NUEVO: Modal para crear rider */}
+      {/* ✅ Modal para crear rider */}
       <RiderCreateModal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
-        company={company}
+        onRiderCreated={refresh}
       />
+
+      {/* Metrics Modal */}
       <Metrics
         isOpen={showMetricsModal}
         onClose={() => setShowMetricsModal(false)}
-        apiUrl={urls.base}
-        company={company}
       />
+
+      {/* Import Metrics Modal */}
       <ImportMetricsModal
         isOpen={importModalOpen}
         onClose={() => setImportModalOpen(false)}
-        apiUrl={urls.base}
+        onImportComplete={refresh}
       />
     </div>
   );

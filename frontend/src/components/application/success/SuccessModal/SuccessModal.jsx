@@ -8,7 +8,6 @@ function SuccessModal({ isOpen, onClose, riderData }) {
     // Debug para verificar que se está llamando
     useEffect(() => {
         if (isOpen) {
-            console.log('🎉 Modal de éxito abierto con datos:', riderData);
         }
     }, [isOpen, riderData]);
 

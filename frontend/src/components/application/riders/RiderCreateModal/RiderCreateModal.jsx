@@ -59,7 +59,6 @@ function RiderCreateModal({ isOpen, onClose, company }) {
 
 // Manejar cambios en el formulario
 const handleChange = (field, value) => {
-    console.log(field, value);
 
     // Validar campos de teléfono: solo números y + al inicio
     if (field === 'phone' || field === 'fields.operational_phone_number') {
@@ -274,7 +273,6 @@ const handleChange = (field, value) => {
                 throw new Error(errorMessage);
             }
 
-            console.log('✅ Rider creado exitosamente:', data);
             setSuccess(true);
 
             // Notificar éxito con modal

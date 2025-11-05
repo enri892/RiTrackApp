@@ -43,7 +43,6 @@ const ProtectedRoute = ({ children }) => {
         return;
       }
 
-      console.log('[ProtectedRoute] Tenant ID:', tenantId);
 
       // 3. Verificar estado de onboarding con backend
       const response = await fetch('http://localhost:8080/api/v1/tenant/onboarding/status', {
@@ -66,18 +65,15 @@ const ProtectedRoute = ({ children }) => {
 
       const data = await response.json();
 
-      console.log('[ProtectedRoute] Estado onboarding:', data);
 
       // 4. Verificar si necesita configuración
       if (data.needsSetup) {
-        console.log('[ProtectedRoute] Tenant necesita configuración, redirigiendo a onboarding');
         navigate('/onboarding', { replace: true });
         setLoading(false);
         return;
       }
 
       // 5. Todo OK, conceder acceso
-      console.log('[ProtectedRoute] Acceso concedido al tenant:', tenantId);
       setHasAccess(true);
       setLoading(false);
 

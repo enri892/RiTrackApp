@@ -16,7 +16,6 @@ function RiderCard({ rider, onClick }) {
   } = rider;
   // Función para manejar el click
   const handleClick = () => {
-    console.log("🔍 Click en RiderCard, riderId:", riderId);
     if (onClick && riderId) {
       onClick(riderId);
     } else {

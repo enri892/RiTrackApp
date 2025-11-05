@@ -9,6 +9,7 @@ import {
   getTenantId,
   clearAuthData,
 } from '../utils/auth';
+import { debugAuthState, autoFixTenantId } from '../utils/debugAuth';
 
 /**
  * AuthProvider Component - Multi-Tenant
@@ -36,40 +37,32 @@ const AuthProvider = ({ children }) => {
       const { token, tenantId } = extractAuthParamsFromURL();
 
       if (token) {
-        console.log('[AuthProvider] Token recibido desde HargosWeb');
-
-        // Guardar token y tenantId en localStorage
-        // Si viene tenantId, guardarlo; sino usar 0 y luego mostrar TenantSelector
         saveAuthData(token, tenantId || 0);
-
-        // Limpiar URL
         cleanURLParams();
-
-        // Redirigir a la raíz - ProtectedRoute manejará si necesita TenantSelector u onboarding
-        console.log('[AuthProvider] Redirigiendo a aplicación');
+        debugAuthState();
         navigate('/', { replace: true });
         setLoading(false);
         return;
       }
 
-      // 2. Verificar si hay JWT guardado (usuario retornando)
       const jwt = getJWT();
 
       if (!jwt) {
-        console.error('[AuthProvider] No hay JWT');
         setError('No se encontraron datos de autenticación. Por favor, accede desde HargosWeb.');
         setLoading(false);
         return;
       }
 
-      console.log('[AuthProvider] JWT encontrado - usuario retornando');
+      debugAuthState();
 
-      // Si ya hay un JWT, dejar que las rutas manejen la navegación
-      // ProtectedRoute verificará el acceso al tenant específico
+      const wasFixed = autoFixTenantId();
+      if (wasFixed) {
+        window.location.reload();
+        return;
+      }
 
       setLoading(false);
     } catch (err) {
-      console.error('[AuthProvider] Error en inicialización:', err);
       setError(err.message || 'Error al inicializar la aplicación');
       setLoading(false);
     }

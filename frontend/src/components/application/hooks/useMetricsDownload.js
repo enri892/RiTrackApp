@@ -83,11 +83,6 @@ export const useMetricsDownload = (apiUrl) => {
         metrics = allData.filter((rider) =>
           selectedCities.includes(rider.city)
         );
-        console.log(
-          `✅ Filtrado: ${allData.length} → ${
-            metrics.length
-          } riders (ciudades: ${selectedCities.join(", ")})`
-        );
       }
 
       if (!metrics || metrics.length === 0) {
@@ -212,11 +207,6 @@ export const useMetricsDownload = (apiUrl) => {
       if (selectedCities.length > 0) {
         metrics = allData.filter((rider) =>
           selectedCities.includes(rider.city)
-        );
-        console.log(
-          `✅ Filtrado: ${allData.length} → ${
-            metrics.length
-          } riders (ciudades: ${selectedCities.join(", ")})`
         );
       }
 

@@ -1,23 +1,24 @@
 import React, { useState, useEffect } from "react";
 import "./RiderDetailModal.css";
 import { formatters } from "../../../../utils/formatters";
-import {
-  getCities,
-  getApiConfig,
-  getStartingPointIds,
-} from "../../../../config/companies";
+import { ridersApi, ApiError } from "../../../../services/api";
 import { getAllRelatedCityIds } from "../../../../utils/constants";
 import ConfirmationModal from "./ConfirmationModal";
 import Calendar from '../../calendar/Calendar';
+import { TabSection } from './components';
 
-function RiderDetailModal({ riderId, isOpen, onClose, company }) {
+/**
+ * RiderDetailModal - Dynamic multi-tenant rider details component
+ * FULLY DYNAMIC - No company dependencies
+ */
+function RiderDetailModal({ riderId, isOpen, onClose }) {
   const [riderDetails, setRiderDetails] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState("personal");
   const [isEditMode, setIsEditMode] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
-  const allStartingPoints = getStartingPointIds(company);
+  const [allStartingPoints, setAllStartingPoints] = useState([]);
   const [originalStartingPoints, setOriginalStartingPoints] = useState([]);
   const [startingPointsModified, setStartingPointsModified] = useState(false);
   const [confirmModal, setConfirmModal] = useState({
@@ -25,7 +26,7 @@ function RiderDetailModal({ riderId, isOpen, onClose, company }) {
     action: null,
   });
 
-  // NUEVO: Estados para el modo de edición
+  // Edit mode states
   const [editFormData, setEditFormData] = useState({
     name: "",
     email: "",
@@ -41,11 +42,10 @@ function RiderDetailModal({ riderId, isOpen, onClose, company }) {
     startingPointIds: [],
   });
 
-  const cities = getCities(company);
+  const [cities, setCities] = useState([]);
   const [showPassword, setShowPassword] = useState(false);
   const [updateLoading, setUpdateLoading] = useState(false);
   const [updateMessage, setUpdateMessage] = useState({ type: "", text: "" });
-  const urls = getApiConfig(company);
   // Función para manejar el toggle de starting points
   const handleStartingPointToggle = (pointId) => {
     const currentPoints = [...editFormData.startingPointIds];
@@ -61,13 +61,11 @@ function RiderDetailModal({ riderId, isOpen, onClose, company }) {
   };
   useEffect(() => {
     if (isOpen && riderId) {
-      console.log("📡 Iniciando fetch de detalles para rider:", riderId);
       fetchRiderDetails();
     }
   }, [isOpen, riderId]);
   useEffect(() => {
     if (riderDetails) {
-      console.log("Inicializando formulario con:", riderDetails);
 
       // Extraer IDs de starting points actuales
       const currentStartingPointIds = riderDetails.startingPoints
@@ -126,114 +124,117 @@ function RiderDetailModal({ riderId, isOpen, onClose, company }) {
     return cityId;
   };
 
-  // Función para desbloquear rider asignándole todos los starting points de su ciudad
+  // Unblock rider by assigning all starting points for their city
   const handleUnblockRider = async (riderId) => {
     try {
-      // Obtener la cityId del rider actual
-      let riderCityId =
-        riderDetails?.cityId || riderDetails?.startingPoints?.[0]?.cityId;
+      // Get city ID from rider
+      let riderCityId = riderDetails?.cityId || riderDetails?.startingPoints?.[0]?.cityId;
 
-      // Mapear ID antigua a nueva si es necesario
+      // Map old ID to new if needed
       riderCityId = mapCityId(riderCityId);
 
-      // Obtener todas las IDs relacionadas (zone_id + city_id) para manejar el mapeo de Glovo
+      // Get all related IDs
       const relatedCityIds = getAllRelatedCityIds(riderCityId);
 
-      const allStartingPoints = getStartingPointIds(company);
+      // Filter starting points for this city
       const cityStartingPoints = allStartingPoints.filter(
         (sp) => relatedCityIds.includes(sp.city_id)
       );
       const startingPointIds = cityStartingPoints.map((sp) => sp.id);
-      console.log("Starting points a asignar:", startingPointIds);
-      const startingPointsResponse = await fetch(
-        `${urls.base}/riders/${riderId}/starting-points`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            starting_point_ids: startingPointIds,
-          }),
-        }
-      );
 
-      if (!startingPointsResponse.ok) {
-        const errorText = await startingPointsResponse.text();
-        console.error("Error al desbloquear rider:", errorText);
-        alert("Error al desbloquear el rider");
-      } else {
-        console.log(
-          "Rider desbloqueado correctamente con",
-          startingPointIds.length,
-          "puntos de inicio"
-        );
-        setIsBlocked(false);
-        setUpdateMessage({
-          type: "success",
-          text: `✅ Rider desbloqueado con ${startingPointIds.length} puntos de inicio asignados`,
-        });
-      }
+
+      await ridersApi.updateStartingPoints(riderId, startingPointIds);
+
+      setIsBlocked(false);
+      setUpdateMessage({
+        type: "success",
+        text: `✅ Rider desbloqueado con ${startingPointIds.length} puntos de inicio asignados`,
+      });
+
     } catch (error) {
-      console.error("Error en handleUnblockRider:", error);
-      alert("Error al desbloquear el rider: " + error.message);
+      console.error('[RiderDetailModal] Error unblocking rider:', error);
+
+      let errorMessage = "Error al desbloquear el rider";
+      if (error instanceof ApiError) {
+        errorMessage = error.message;
+      }
+
+      setUpdateMessage({
+        type: "error",
+        text: `❌ ${errorMessage}`,
+      });
     }
   };
 
-  // Función para bloquear rider (quitar todos los starting points)
+  // Block rider by removing all starting points
   const handleBlockRider = async (riderId) => {
     try {
-      // Enviar array vacío para quitar todos los starting points
-      const startingPointsResponse = await fetch(
-        `${urls.base}/riders/${riderId}/starting-points`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            starting_point_ids: [],
-          }),
-        }
-      );
 
-      if (!startingPointsResponse.ok) {
-        const errorText = await startingPointsResponse.text();
-        console.error("Error al bloquear rider:", errorText);
-        alert("Error al bloquear el rider");
-      } else {
-        console.log("Rider bloqueado correctamente");
-        setIsBlocked(true);
-        setUpdateMessage({
-          type: "success",
-          text: "✅ Rider bloqueado correctamente",
-        });
-      }
+      await ridersApi.updateStartingPoints(riderId, []);
+
+      setIsBlocked(true);
+      setUpdateMessage({
+        type: "success",
+        text: "✅ Rider bloqueado correctamente",
+      });
+
     } catch (error) {
-      console.error("Error en handleBlockRider:", error);
-      alert("Error al bloquear el rider: " + error.message);
+      console.error('[RiderDetailModal] Error blocking rider:', error);
+
+      let errorMessage = "Error al bloquear el rider";
+      if (error instanceof ApiError) {
+        errorMessage = error.message;
+      }
+
+      setUpdateMessage({
+        type: "error",
+        text: `❌ ${errorMessage}`,
+      });
     }
   };
 
   const fetchRiderDetails = async () => {
     setLoading(true);
     setError(null);
-    setIsEditMode(false); // Reset edit mode al cargar
-    setUpdateMessage({ type: "", text: "" }); // Clear messages
+    setIsEditMode(false);
+    setUpdateMessage({ type: "", text: "" });
 
     try {
-      const response = await fetch(`${urls.base}/riders/${riderId}/details`);
-      if (!response.ok) {
-        throw new Error(`Error: ${response.status}`);
-      }
-      const data = await response.json();
-      console.log(data);
+      const data = await ridersApi.getDetails(riderId);
+
       setRiderDetails(data);
+
+      // Extract starting points and cities from response
+      if (data.startingPoints) {
+        const startingPointIds = data.startingPoints.map(sp => sp.id);
+        setOriginalStartingPoints(startingPointIds);
+
+        // Extract all available starting points if provided
+        // Otherwise we'll need to fetch them separately
+        setAllStartingPoints(data.availableStartingPoints || data.startingPoints || []);
+      }
+
+      // Extract cities if provided
+      if (data.cities) {
+        setCities(data.cities);
+      }
+
     } catch (err) {
-      setError("Error cargando detalles del rider: " + err.message);
-      console.error("Error fetching rider details:", err);
+      console.error('[RiderDetailModal] Error fetching rider details:', err);
+
+      if (err instanceof ApiError) {
+        if (err.status === 401) {
+          setError("Sesión expirada. Por favor, vuelve a iniciar sesión.");
+        } else if (err.status === 403) {
+          setError("No tienes permisos para ver este rider.");
+        } else if (err.status === 404) {
+          setError("Rider no encontrado.");
+        } else {
+          setError(err.message);
+        }
+      } else {
+        setError("Error cargando detalles del rider: " + err.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -367,121 +368,57 @@ function RiderDetailModal({ riderId, isOpen, onClose, company }) {
 
       // Actualizar datos básicos SI HAY CAMBIOS
       if (Object.keys(updatePayload).length > 0) {
-        console.log(
-          "📤 Enviando actualización de datos:",
-          JSON.stringify(updatePayload, null, 2)
-        );
 
-        const response = await fetch(`${urls.base}/riders/${riderId}`, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify(updatePayload),
-        });
+        try {
+          await ridersApi.update(riderId, updatePayload);
+          successMessages.push("Datos actualizados");
+        } catch (err) {
+          console.error('[RiderDetailModal] Error updating rider:', err);
 
-        if (!response.ok) {
-          const errorText = await response.text();
           let errorMessage = "Error actualizando datos";
-
-          try {
-            const errorJson = JSON.parse(errorText);
-
-            // Si hay errores de validación específicos, mostrarlos
-            if (errorJson.validation_errors) {
-              const validationMessages = Object.entries(errorJson.validation_errors)
-                .map(([field, message]) => {
-                  // Traducir nombres de campos al español
-                  const fieldNames = {
-                    'password': 'Contraseña',
-                    'phone': 'Teléfono',
-                    'email': 'Email',
-                    'name': 'Nombre',
-                    'bankData': 'Datos bancarios'
-                  };
-                  const fieldName = fieldNames[field] || field;
-                  return `${fieldName}: ${message}`;
-                })
-                .join(', ');
-              errorMessage = validationMessages;
-            } else {
-              errorMessage = errorJson.message || errorJson.error || errorMessage;
-            }
-          } catch (e) {
-            errorMessage = errorText || errorMessage;
+          if (err instanceof ApiError) {
+            errorMessage = err.message;
           }
 
-          console.error("Error actualizando datos:", errorMessage);
           setUpdateMessage({
             type: "error",
             text: `❌ ${errorMessage}`,
           });
           setUpdateLoading(false);
           return;
-        } else {
-          successMessages.push("Datos actualizados");
         }
       }
 
       // ACTUALIZAR STARTING POINTS si han cambiado
       if (startingPointsModified) {
-        console.log(
-          "📍 Actualizando starting points:",
-          editFormData.startingPointIds
-        );
 
-        const startingPointsResponse = await fetch(
-          `${urls.base}/riders/${riderId}/starting-points`,
-          {
-            method: "PUT",
-            headers: {
-              "Content-Type": "application/json",
-              Accept: "application/json",
-            },
-            body: JSON.stringify({
-              starting_point_ids: editFormData.startingPointIds,
-            }),
+        try {
+          await ridersApi.updateStartingPoints(riderId, editFormData.startingPointIds);
+
+          successMessages.push("Puntos de inicio actualizados");
+          setOriginalStartingPoints([...editFormData.startingPointIds]);
+          setStartingPointsModified(false);
+
+          // Update blocked status
+          if (editFormData.startingPointIds.length === 0) {
+            setIsBlocked(true);
+          } else {
+            setIsBlocked(false);
           }
-        );
+        } catch (err) {
+          console.error('[RiderDetailModal] Error updating starting points:', err);
 
-        if (!startingPointsResponse.ok) {
-          const errorText = await startingPointsResponse.text();
           let errorMessage = "Error al actualizar puntos de inicio";
-
-          try {
-            const errorJson = JSON.parse(errorText);
-
-            // Si hay errores de validación específicos, mostrarlos
-            if (errorJson.validation_errors) {
-              const validationMessages = Object.values(errorJson.validation_errors).join(', ');
-              errorMessage = validationMessages;
-            } else {
-              errorMessage = errorJson.message || errorJson.error || errorMessage;
-            }
-          } catch (e) {
-            errorMessage = errorText || errorMessage;
+          if (err instanceof ApiError) {
+            errorMessage = err.message;
           }
 
-          console.error("Error actualizando starting points:", errorMessage);
           setUpdateMessage({
             type: "error",
             text: `❌ ${errorMessage}`,
           });
           setUpdateLoading(false);
           return;
-        } else {
-          successMessages.push("Puntos de inicio actualizados");
-          // Actualizar los starting points originales después del éxito
-          setOriginalStartingPoints([...editFormData.startingPointIds]);
-          setStartingPointsModified(false);
-
-          // Si solo se actualizaron starting points y ahora está vacío, actualizar isBlocked
-          if (editFormData.startingPointIds.length === 0) {
-            setIsBlocked(true);
-          } else {
-            setIsBlocked(false);
-          }
         }
       }
 
@@ -503,10 +440,8 @@ function RiderDetailModal({ riderId, isOpen, onClose, company }) {
         // Recargar los datos después de 1 segundo
         setTimeout(async () => {
           try {
-            const response = await fetch(
-              `${urls.base}/riders/${riderId}/details?t=${Date.now()}`
-            );
-            const data = await response.json();
+            // Recargar detalles del rider usando API client
+            const data = await ridersApi.getDetails(riderId);
             setRiderDetails(data);
             setIsEditMode(false);
             setUpdateMessage({ type: "", text: "" });
@@ -658,1214 +593,621 @@ function RiderDetailModal({ riderId, isOpen, onClose, company }) {
 
               {/* Contenido de los tabs */}
               <div className="tab-content">
-                {activeTab === "personal" && (
-                  <div className="detail-section">
-                    <div
-                      className="buttons-functions"
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        marginBottom: "20px",
-                      }}
-                    >
-                      <h3>Información Personal</h3>
-                      <div style={{ flexGrow: 1 }}></div>
+                {/* Tab Personal - KEEP EDIT MODE AS IS (complex functionality) */}
+                {activeTab === "personal" && !isEditMode && (
+                  <TabSection
+                    title="Información Personal"
+                    isEditMode={isEditMode}
+                    isBlocked={isBlocked}
+                    updateLoading={updateLoading}
+                    updateMessage={updateMessage}
+                    onBlock={() => handleShowConfirmModal("block")}
+                    onUnblock={() => handleShowConfirmModal("unblock")}
+                    onEdit={() => setIsEditMode(true)}
+                    onSave={handleSaveChanges}
+                    onCancel={handleCancelEdit}
+                    fields={[
+                      { label: "Nombre", value: riderDetails.name },
+                      { label: "Email", value: riderDetails.email },
+                      { label: "Teléfono Operativo", value: riderDetails.operationalPhoneNumber },
+                      { label: "DNI", value: riderDetails.dni },
+                      { label: "Ciudad", value: riderDetails.addressCity },
+                      { label: "Fecha de Nacimiento", value: riderDetails.birthDate, formatter: formatters.date },
+                      { label: "IBAN", value: riderDetails.bankData },
+                      { label: "Glovo ID", value: riderDetails.glovoId },
+                      { label: "Teléfono", value: riderDetails.phone },
+                    ]}
+                  />
+                )}
 
-                      {!isEditMode && (
-                        <>
-                          {!isBlocked ? (
-                            <button
-                              onClick={() => handleShowConfirmModal("block")}
-                              style={{
-                                marginRight: "10px",
-                                padding: "8px 16px",
-                                backgroundColor: "#db3a3aff",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "6px",
-                                cursor: "pointer",
-                                fontSize: "14px",
-                                fontWeight: "600",
-                              }}
-                            >
-                              Bloquear
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => handleShowConfirmModal("unblock")}
-                              style={{
-                                marginRight: "10px",
-                                padding: "8px 16px",
-                                backgroundColor: "#22c55e",
-                                color: "white",
-                                border: "none",
-                                borderRadius: "6px",
-                                cursor: "pointer",
-                                fontSize: "14px",
-                                fontWeight: "600",
-                              }}
-                            >
-                              Desbloquear
-                            </button>
-                          )}
-                          <button
-                            onClick={() => setIsEditMode(true)}
-                            style={{
-                              marginLeft: "auto",
-                              padding: "8px 16px",
-                              backgroundColor: "#3b82f6",
-                              color: "white",
-                              border: "none",
-                              borderRadius: "6px",
-                              cursor: "pointer",
-                              fontSize: "14px",
-                              fontWeight: "600",
-                            }}
-                          >
-                            Modificar
-                          </button>
-                        </>
-                      )}
+                {/* Tab Personal - EDIT MODE (keep original complex form) */}
+                {activeTab === "personal" && isEditMode && (
+                  <div className="detail-section">
+                    <div className="section-header buttons-functions">
+                      <h3>Información Personal</h3>
+                      <div className="section-spacer"></div>
                     </div>
+
                     {/* Mensaje de actualización */}
                     {updateMessage.text && (
-                      <div
-                        style={{
-                          padding: "10px",
-                          borderRadius: "6px",
-                          marginBottom: "15px",
-                          backgroundColor:
-                            updateMessage.type === "success"
-                              ? "#14532d"
-                              : "#450a0a",
-                          color:
-                            updateMessage.type === "success"
-                              ? "#86efac"
-                              : "#fca5a5",
-                          border: `1px solid ${
-                            updateMessage.type === "success"
-                              ? "#166534"
-                              : "#7f1d1d"
-                          }`,
-                        }}
-                      >
+                      <div className={`update-message ${updateMessage.type}`}>
                         {updateMessage.text}
                       </div>
                     )}
 
-                    {isEditMode ? (
-                      // MODO EDICIÓN
-                      <>
-                        <div className="detail-grid">
-                          {[
-                            // DATOS PRINCIPALES
-                            {
-                              label: "Nombre completo *",
-                              name: "name",
-                              value: editFormData.name,
-                              disabled: true,
-                              placeholder: "Nombre Apellido",
-                            },
-                            {
-                              label: "Email *",
-                              name: "email",
-                              type: "email",
-                              value: editFormData.email,
-                              disabled: true,
-                              placeholder: "ejemplo@email.com",
-                            },
-                            {
-                              label: "Teléfono Operativo *",
-                              name: "fields.operational_phone_number",
-                              type: "tel",
-                              value:
-                                editFormData.fields.operational_phone_number,
-                              placeholder: "+34123456789",
-                            },
-                            {
-                              label: "Teléfono",
-                              name: "phone",
-                              type: "tel",
-                              value: editFormData.phone,
-                              placeholder: "+34123456789",
-                            },
-                            {
-                              label: "Nueva Contraseña (opcional)",
-                              name: "password",
-                              type: showPassword ? "text" : "password",
-                              value: editFormData.password,
-                              placeholder:
-                                "Mín 10 car, 1 mayús, 1 núm, 1 símbolo",
-                              endAdornment: (
-                                <button
-                                  type="button"
-                                  onClick={() => setShowPassword(!showPassword)}
-                                  style={{
-                                    position: "absolute",
-                                    right: "8px",
-                                    background: "transparent",
-                                    border: "none",
-                                    color: "#a0a0a0",
-                                    cursor: "pointer",
-                                    padding: "4px",
-                                    fontSize: "18px",
-                                  }}
-                                >
-                                  {showPassword ? "👁️" : "👁️‍🗨️"}
-                                </button>
-                              ),
-                            },
-                            // DATOS PERSONALES
-                            {
-                              label: "DNI/NIE",
-                              name: "fields.id_number",
-                              value: editFormData.fields.id_number,
-                              placeholder: "12345678A",
-                            },
-                            {
-                              label: "Fecha de Nacimiento",
-                              name: "fields.date_of_birth",
-                              type: "date",
-                              value: editFormData.fields.date_of_birth,
-                            },
-                            // DATOS BANCARIOS
-                            {
-                              label: "IBAN",
-                              name: "bankData",
-                              value: editFormData.bankData,
-                              placeholder: "ES1234567890123456789012",
-                            },
-                          ].map((field) => (
-                            <div key={field.name} className="detail-item">
-                              <label>
-                                {field.label}
-                                {field.required && (
-                                  <span style={{ color: "#ff4444" }}>*</span>
-                                )}
-                              </label>
-                              {field.name === "password" ? (
-                                // Campo especial para contraseña con botón de mostrar/ocultar
-                                <div
-                                  style={{
-                                    position: "relative",
-                                    display: "flex",
-                                    alignItems: "center",
-                                  }}
-                                >
-                                  <input
-                                    type={field.type}
-                                    value={field.value}
-                                    onChange={(e) => {
-                                      const nameParts = field.name.split(".");
-                                      if (nameParts.length > 1) {
-                                        handleEditChange(
-                                          `${nameParts[0]}.${nameParts[1]}`,
-                                          e.target.value
-                                        );
-                                      } else {
-                                        handleEditChange(
-                                          field.name,
-                                          e.target.value
-                                        );
-                                      }
-                                    }}
-                                    placeholder={field.placeholder}
-                                    disabled={field.disabled}
-                                    style={{
-                                      width: "100%",
-                                      padding: "8px",
-                                      paddingRight: field.endAdornment
-                                        ? "40px"
-                                        : "8px",
-                                      backgroundColor: "#252525",
-                                      border: "1px solid #404040",
-                                      borderRadius: "4px",
-                                      color: "#e0e0e0",
-                                      opacity: field.disabled ? 0.5 : 1,
-                                    }}
-                                  />
-                                  {field.endAdornment}
-                                </div>
-                              ) : (
-                                // Campos normales
-                                <input
-                                  type={field.type || "text"}
-                                  value={field.value}
-                                  onChange={(e) => {
-                                    let value = e.target.value;
-
-                                    // Validar campos de teléfono: solo números y + al inicio
-                                    if (field.type === "tel") {
-                                      // Permitir solo números y + al inicio
-                                      value = value.replace(/[^0-9+]/g, '');
-                                      // Permitir + solo al inicio
-                                      if (value.indexOf('+') > 0) {
-                                        value = value.replace(/\+/g, '');
-                                      }
-                                      // Solo un + permitido
-                                      const plusCount = (value.match(/\+/g) || []).length;
-                                      if (plusCount > 1) {
-                                        value = '+' + value.replace(/\+/g, '');
-                                      }
-                                    }
-
-                                    const nameParts = field.name.split(".");
-                                    if (nameParts.length > 1) {
-                                      handleEditChange(
-                                        `${nameParts[0]}.${nameParts[1]}`,
-                                        value
-                                      );
-                                    } else {
-                                      handleEditChange(
-                                        field.name,
-                                        value
-                                      );
-                                    }
-                                  }}
-                                  placeholder={field.placeholder}
-                                  disabled={field.disabled}
-                                  style={{
-                                    width: "100%",
-                                    padding: "8px",
-                                    backgroundColor: "#252525",
-                                    border: "1px solid #404040",
-                                    borderRadius: "4px",
-                                    color: "#e0e0e0",
-                                    opacity: field.disabled ? 0.5 : 1,
-                                  }}
-                                />
-                              )}
-                              {field.hint && (
-                                <small
-                                  style={{ color: "#888", fontSize: "12px" }}
-                                >
-                                  {field.hint}
-                                </small>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* SECCIÓN DE STARTING POINTS - FUERA DEL GRID */}
-                        <div
-                          className="starting-points-section"
-                          style={{
-                            marginTop: "25px",
-                            padding: "20px",
-                            backgroundColor: "#1a1a1a",
-                            borderRadius: "8px",
-                            border: "1px solid #333",
-                            width: "100%",
-                          }}
-                        >
-                          <h4
-                            style={{
-                              marginBottom: "15px",
-                              color: "#fff",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "space-between",
-                            }}
-                          >
-                            <div
+                    {/* MODO EDICIÓN - Complex form */}
+                    <div className="detail-grid">
+                      {[
+                        {
+                          label: "Nombre completo *",
+                          name: "name",
+                          value: editFormData.name,
+                          disabled: true,
+                          placeholder: "Nombre Apellido",
+                        },
+                        {
+                          label: "Email *",
+                          name: "email",
+                          type: "email",
+                          value: editFormData.email,
+                          disabled: true,
+                          placeholder: "ejemplo@email.com",
+                        },
+                        {
+                          label: "Teléfono Operativo *",
+                          name: "fields.operational_phone_number",
+                          type: "tel",
+                          value: editFormData.fields.operational_phone_number,
+                          placeholder: "+34123456789",
+                        },
+                        {
+                          label: "Teléfono",
+                          name: "phone",
+                          type: "tel",
+                          value: editFormData.phone,
+                          placeholder: "+34123456789",
+                        },
+                        {
+                          label: "Nueva Contraseña (opcional)",
+                          name: "password",
+                          type: showPassword ? "text" : "password",
+                          value: editFormData.password,
+                          placeholder: "Mín 10 car, 1 mayús, 1 núm, 1 símbolo",
+                          endAdornment: (
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword(!showPassword)}
                               style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "10px",
+                                position: "absolute",
+                                right: "8px",
+                                background: "transparent",
+                                border: "none",
+                                color: "#a0a0a0",
+                                cursor: "pointer",
+                                padding: "4px",
+                                fontSize: "18px",
                               }}
                             >
-                              Puntos de Inicio
-                              {startingPointsModified && (
-                                <span
-                                  style={{
-                                    fontSize: "12px",
-                                    color: "#fbbf24",
-                                    backgroundColor: "#422006",
-                                    padding: "2px 8px",
-                                    borderRadius: "4px",
-                                  }}
-                                >
-                                  Modificado
-                                </span>
-                              )}
+                              {showPassword ? "👁️" : "👁️‍🗨️"}
+                            </button>
+                          ),
+                        },
+                        {
+                          label: "DNI/NIE",
+                          name: "fields.id_number",
+                          value: editFormData.fields.id_number,
+                          placeholder: "12345678A",
+                        },
+                        {
+                          label: "Fecha de Nacimiento",
+                          name: "fields.date_of_birth",
+                          type: "date",
+                          value: editFormData.fields.date_of_birth,
+                        },
+                        {
+                          label: "IBAN",
+                          name: "bankData",
+                          value: editFormData.bankData,
+                          placeholder: "ES1234567890123456789012",
+                        },
+                      ].map((field) => (
+                        <div key={field.name} className="detail-item">
+                          <label>
+                            {field.label}
+                            {field.required && (
+                              <span style={{ color: "#ff4444" }}>*</span>
+                            )}
+                          </label>
+                          {field.name === "password" ? (
+                            <div
+                              style={{
+                                position: "relative",
+                                display: "flex",
+                                alignItems: "center",
+                              }}
+                            >
+                              <input
+                                type={field.type}
+                                value={field.value}
+                                onChange={(e) => {
+                                  const nameParts = field.name.split(".");
+                                  if (nameParts.length > 1) {
+                                    handleEditChange(
+                                      `${nameParts[0]}.${nameParts[1]}`,
+                                      e.target.value
+                                    );
+                                  } else {
+                                    handleEditChange(field.name, e.target.value);
+                                  }
+                                }}
+                                placeholder={field.placeholder}
+                                disabled={field.disabled}
+                                style={{
+                                  width: "100%",
+                                  padding: "8px",
+                                  paddingRight: field.endAdornment ? "40px" : "8px",
+                                  backgroundColor: "#252525",
+                                  border: "1px solid #404040",
+                                  borderRadius: "4px",
+                                  color: "#e0e0e0",
+                                  opacity: field.disabled ? 0.5 : 1,
+                                }}
+                              />
+                              {field.endAdornment}
                             </div>
-                            <span style={{ fontSize: "12px", color: "#888" }}>
-                              Selecciona los puntos desde donde el rider puede
-                              iniciar
+                          ) : (
+                            <input
+                              type={field.type || "text"}
+                              value={field.value}
+                              onChange={(e) => {
+                                let value = e.target.value;
+
+                                if (field.type === "tel") {
+                                  value = value.replace(/[^0-9+]/g, '');
+                                  if (value.indexOf('+') > 0) {
+                                    value = value.replace(/\+/g, '');
+                                  }
+                                  const plusCount = (value.match(/\+/g) || []).length;
+                                  if (plusCount > 1) {
+                                    value = '+' + value.replace(/\+/g, '');
+                                  }
+                                }
+
+                                const nameParts = field.name.split(".");
+                                if (nameParts.length > 1) {
+                                  handleEditChange(
+                                    `${nameParts[0]}.${nameParts[1]}`,
+                                    value
+                                  );
+                                } else {
+                                  handleEditChange(field.name, value);
+                                }
+                              }}
+                              placeholder={field.placeholder}
+                              disabled={field.disabled}
+                              style={{
+                                width: "100%",
+                                padding: "8px",
+                                backgroundColor: "#252525",
+                                border: "1px solid #404040",
+                                borderRadius: "4px",
+                                color: "#e0e0e0",
+                                opacity: field.disabled ? 0.5 : 1,
+                              }}
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* STARTING POINTS SECTION */}
+                    <div className="starting-points-section">
+                      <h4 className="starting-points-header">
+                        <div className="starting-points-title">
+                          Puntos de Inicio
+                          {startingPointsModified && (
+                            <span className="modified-badge">
+                              Modificado
                             </span>
-                          </h4>
+                          )}
+                        </div>
+                        <span className="starting-points-hint">
+                          Selecciona los puntos desde donde el rider puede iniciar
+                        </span>
+                      </h4>
 
-                          {(() => {
-                            let riderCityId =
-                              riderDetails?.startingPoints?.[0]?.cityId ||
-                              riderDetails?.cityId;
+                      {(() => {
+                        let riderCityId =
+                          riderDetails?.startingPoints?.[0]?.cityId ||
+                          riderDetails?.cityId;
+                        riderCityId = mapCityId(riderCityId);
+                        const relatedCityIds = getAllRelatedCityIds(riderCityId);
+                        const filteredStartingPoints = allStartingPoints.filter(
+                          (sp) => relatedCityIds.includes(sp.city_id)
+                        );
 
-                            // Mapear ID antigua a nueva si es necesario (Brunete: 240 -> 734)
-                            riderCityId = mapCityId(riderCityId);
-
-                            // Obtener todas las IDs relacionadas (zone_id + city_id)
-                            const relatedCityIds = getAllRelatedCityIds(riderCityId);
-
-                            // Filtrar starting points por todas las IDs relacionadas
-                            const filteredStartingPoints =
-                              allStartingPoints.filter(
-                                (sp) => relatedCityIds.includes(sp.city_id)
-                              );
-
-                            if (filteredStartingPoints.length > 0) {
-                              return (
-                                <>
-                                  <div
-                                    style={{
-                                      backgroundColor: "#252525",
-                                      borderRadius: "6px",
-                                      border: "1px solid #404040",
-                                      padding: "15px",
-                                      maxHeight: "250px",
-                                      overflowY: "auto",
-                                    }}
-                                  >
-                                    <div
-                                      style={{
-                                        display: "grid",
-                                        gridTemplateColumns:
-                                          "repeat(auto-fill, minmax(180px, 1fr))",
-                                        gap: "10px",
-                                      }}
-                                    >
-                                      {filteredStartingPoints.map((sp) => (
-                                        <label
-                                          key={sp.id}
-                                          style={{
-                                            display: "flex",
-                                            alignItems: "center",
-                                            padding: "10px 12px",
-                                            backgroundColor:
-                                              editFormData.startingPointIds.includes(
-                                                sp.id
-                                              )
-                                                ? "#1e3a1e"
-                                                : "#2a2a2a",
-                                            borderRadius: "6px",
-                                            cursor: "pointer",
-                                            transition: "all 0.2s",
-                                            border:
-                                              editFormData.startingPointIds.includes(
-                                                sp.id
-                                              )
-                                                ? "2px solid #22c55e"
-                                                : "2px solid transparent",
-                                          }}
-                                          onMouseEnter={(e) => {
-                                            if (
-                                              !editFormData.startingPointIds.includes(
-                                                sp.id
-                                              )
-                                            ) {
-                                              e.currentTarget.style.backgroundColor =
-                                                "#333";
-                                            }
-                                          }}
-                                          onMouseLeave={(e) => {
-                                            if (
-                                              !editFormData.startingPointIds.includes(
-                                                sp.id
-                                              )
-                                            ) {
-                                              e.currentTarget.style.backgroundColor =
-                                                "#2a2a2a";
-                                            }
-                                          }}
-                                        >
-                                          <input
-                                            type="checkbox"
-                                            checked={editFormData.startingPointIds.includes(
-                                              sp.id
-                                            )}
-                                            onChange={() =>
-                                              handleStartingPointToggle(sp.id)
-                                            }
-                                            style={{
-                                              marginRight: "8px",
-                                              width: "18px",
-                                              height: "18px",
-                                              cursor: "pointer",
-                                              accentColor: "#22c55e",
-                                            }}
-                                          />
-                                          <span
-                                            style={{
-                                              color:
-                                                editFormData.startingPointIds.includes(
-                                                  sp.id
-                                                )
-                                                  ? "#86efac"
-                                                  : "#e0e0e0",
-                                              fontSize: "13px",
-                                              fontWeight:
-                                                editFormData.startingPointIds.includes(
-                                                  sp.id
-                                                )
-                                                  ? "500"
-                                                  : "400",
-                                              whiteSpace: "nowrap",
-                                              overflow: "hidden",
-                                              textOverflow: "ellipsis",
-                                            }}
-                                          >
-                                            {sp.name}
-                                          </span>
-                                        </label>
-                                      ))}
-                                    </div>
-                                  </div>
-
-                                  <div
-                                    style={{
-                                      marginTop: "12px",
-                                      padding: "10px 15px",
-                                      backgroundColor:
-                                        editFormData.startingPointIds.length ===
-                                        0
-                                          ? "#422006"
-                                          : "#14532d",
-                                      borderRadius: "6px",
-                                      border: `1px solid ${
-                                        editFormData.startingPointIds.length ===
-                                        0
-                                          ? "#854d0e"
-                                          : "#166534"
-                                      }`,
-                                      display: "flex",
-                                      alignItems: "center",
-                                      justifyContent: "space-between",
-                                    }}
-                                  >
-                                    {editFormData.startingPointIds.length ===
-                                    0 ? (
-                                      <>
-                                        <div
-                                          style={{
-                                            display: "flex",
-                                            alignItems: "center",
-                                            gap: "8px",
-                                          }}
-                                        >
-                                          <span
-                                            style={{
-                                              color: "#fbbf24",
-                                              fontSize: "13px",
-                                            }}
-                                          >
-                                            Sin puntos de inicio seleccionados
-                                          </span>
-                                        </div>
-                                        <span
-                                          style={{
-                                            color: "#fbbf24",
-                                            fontSize: "11px",
-                                            opacity: "0.8",
-                                          }}
-                                        >
-                                          El rider no podrá trabajar
-                                        </span>
-                                      </>
-                                    ) : (
-                                      <div
-                                        style={{
-                                          display: "flex",
-                                          alignItems: "center",
-                                          gap: "8px",
-                                        }}
+                        if (filteredStartingPoints.length > 0) {
+                          return (
+                            <>
+                              <div className="starting-points-container">
+                                <div className="starting-points-grid">
+                                  {filteredStartingPoints.map((sp) => {
+                                    const isSelected = editFormData.startingPointIds.includes(sp.id);
+                                    return (
+                                      <label
+                                        key={sp.id}
+                                        className={`starting-point-checkbox ${isSelected ? 'selected' : ''}`}
                                       >
-                                        <span
-                                          style={{
-                                            color: "#86efac",
-                                            fontSize: "13px",
-                                          }}
-                                        >
-                                          {editFormData.startingPointIds.length}{" "}
-                                          punto
-                                          {editFormData.startingPointIds
-                                            .length !== 1
-                                            ? "s"
-                                            : ""}{" "}
-                                          seleccionado
-                                          {editFormData.startingPointIds
-                                            .length !== 1
-                                            ? "s"
-                                            : ""}
+                                        <input
+                                          type="checkbox"
+                                          checked={isSelected}
+                                          onChange={() => handleStartingPointToggle(sp.id)}
+                                        />
+                                        <span className={`starting-point-name ${isSelected ? 'selected' : ''}`}>
+                                          {sp.name}
                                         </span>
-                                      </div>
-                                    )}
-                                  </div>
-                                </>
-                              );
-                            } else {
-                              return (
-                                <div
-                                  style={{
-                                    padding: "30px",
-                                    textAlign: "center",
-                                    backgroundColor: "#252525",
-                                    borderRadius: "6px",
-                                    border: "1px solid #404040",
-                                  }}
-                                >
-                                  <p
-                                    style={{
-                                      color: "#888",
-                                      fontSize: "14px",
-                                      margin: "0",
-                                    }}
-                                  >
-                                    No hay puntos de inicio disponibles para la
-                                    ciudad del rider
-                                  </p>
-                                  <p
-                                    style={{
-                                      color: "#666",
-                                      fontSize: "12px",
-                                      marginTop: "5px",
-                                    }}
-                                  >
-                                    Ciudad ID: {riderCityId || "No definida"}
-                                  </p>
+                                      </label>
+                                    );
+                                  })}
                                 </div>
-                              );
-                            }
-                          })()}
-                        </div>
+                              </div>
 
-                        {/* Botones de acción */}
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: "10px",
-                            marginTop: "20px",
-                            justifyContent: "flex-end",
-                          }}
-                        >
-                          <button
-                            onClick={handleCancelEdit}
-                            disabled={updateLoading}
-                            style={{
-                              padding: "10px 20px",
-                              backgroundColor: "#6c757d",
-                              color: "white",
-                              border: "none",
-                              borderRadius: "6px",
-                              cursor: updateLoading ? "not-allowed" : "pointer",
-                              opacity: updateLoading ? 0.5 : 1,
-                            }}
-                          >
-                            Cancelar
-                          </button>
-                          <button
-                            onClick={handleSaveChanges}
-                            disabled={updateLoading}
-                            style={{
-                              padding: "10px 20px",
-                              backgroundColor: "#22c55e",
-                              color: "white",
-                              border: "none",
-                              borderRadius: "6px",
-                              cursor: updateLoading ? "not-allowed" : "pointer",
-                              opacity: updateLoading ? 0.5 : 1,
-                            }}
-                          >
-                            {updateLoading ? "Guardando..." : "Guardar Cambios"}
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      // MODO VISUALIZACIÓN
-                      <div className="detail-grid">
-                        <div className="detail-item">
-                          <label>Nombre:</label>
-                          <span>{riderDetails.name || "No especificado"}</span>
-                        </div>
-                        <div className="detail-item">
-                          <label>Email:</label>
-                          <span>{riderDetails.email || "No especificado"}</span>
-                        </div>
-                        <div className="detail-item">
-                          <label>Teléfono Operativo:</label>
-                          <span>
-                            {riderDetails.operationalPhoneNumber ||
-                              "No especificado"}
-                          </span>
-                        </div>
-                        <div className="detail-item">
-                          <label>DNI:</label>
-                          <span>{riderDetails.dni || "No especificado"}</span>
-                        </div>
-                        <div className="detail-item">
-                          <label>Ciudad:</label>
-                          <span>
-                            {riderDetails.addressCity || "No especificada"}
-                          </span>
-                        </div>
-                        <div className="detail-item">
-                          <label>Fecha de Nacimiento:</label>
-                          <span>{formatters.date(riderDetails.birthDate)}</span>
-                        </div>
-                        <div className="detail-item">
-                          <label>IBAN:</label>
-                          <span>
-                            {riderDetails.bankData || "No especificado"}
-                          </span>
-                        </div>
-                        <div className="detail-item">
-                          <label>Glovo ID:</label>
-                          <span>
-                            {riderDetails.glovoId || "No especificado"}
-                          </span>
-                        </div>
-                        <div className="detail-item">
-                          <label>Teléfono:</label>
-                          <span>{riderDetails.phone || "No especificado"}</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-                {/* Resto de tabs sin cambios... */}
-                {/* Tab Trabajo */}
-                {activeTab === "trabajo" && (
-                  <div className="detail-section">
-                    <h3>Información Laboral</h3>
-                    <div className="detail-grid">
-                      <div className="detail-item">
-                        <label>Estado:</label>
-                        <span className={`status-badge ${riderDetails.status}`}>
-                          {riderDetails.status || "Desconocido"}
-                        </span>
-                      </div>
-                      <div className="detail-item">
-                        <label>Tipo de Contrato:</label>
-                        <span>
-                          {riderDetails.contractType || "No especificado"}
-                        </span>
-                      </div>
-                      <div className="detail-item">
-                        <label>Nombre del Contrato:</label>
-                        <span>
-                          {riderDetails.contractName || "No especificado"}
-                        </span>
-                      </div>
-                      <div className="detail-item">
-                        <label>Puesto:</label>
-                        <span>
-                          {riderDetails.jobTitle || "No especificado"}
-                        </span>
-                      </div>
-                      <div className="detail-item">
-                        <label>Ciudad de Trabajo:</label>
-                        <span>
-                          {riderDetails.cityName ||
-                            cities.find(
-                              (city) => city.id === riderDetails.cityId
-                            )?.name ||
-                            `Ciudad ID: ${riderDetails.cityId}`}
-                        </span>{" "}
-                      </div>
-                      <div className="detail-item">
-                        <label>Empresa ID:</label>
-                        <span>
-                          {riderDetails.companyId || "No especificado"}
-                        </span>
-                      </div>
-                      <div className="detail-item">
-                        <label>Inicio de Contrato:</label>
-                        <span>
-                          {formatters.date(riderDetails.contractStartDate)}
-                        </span>
-                      </div>
-                      <div className="detail-item">
-                        <label>Fin de Contrato:</label>
-                        <span>
-                          {formatters.date(riderDetails.contractEndDate)}
-                        </span>
-                      </div>
-                      <div className="detail-item">
-                        <label>Turno Activo:</label>
-                        <span>
-                          {riderDetails.activeShiftStartedAt ||
-                            "Sin turno activo"}
-                        </span>
-                      </div>
+                              <div className={`starting-points-summary ${editFormData.startingPointIds.length === 0 ? 'empty' : 'has-points'}`}>
+                                {editFormData.startingPointIds.length === 0 ? (
+                                  <>
+                                    <span className="warning">
+                                      Sin puntos de inicio seleccionados
+                                    </span>
+                                    <span className="warning-hint">
+                                      El rider no podrá trabajar
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span className="success">
+                                    {editFormData.startingPointIds.length} punto
+                                    {editFormData.startingPointIds.length !== 1 ? "s" : ""}{" "}
+                                    seleccionado
+                                    {editFormData.startingPointIds.length !== 1 ? "s" : ""}
+                                  </span>
+                                )}
+                              </div>
+                            </>
+                          );
+                        } else {
+                          return (
+                            <div className="no-starting-points">
+                              <p>
+                                No hay puntos de inicio disponibles para la ciudad del rider
+                              </p>
+                              <p className="city-id">
+                                Ciudad ID: {riderCityId || "No definida"}
+                              </p>
+                            </div>
+                          );
+                        }
+                      })()}
+                    </div>
+
+                    {/* Action buttons */}
+                    <div className="action-buttons">
+                      <button
+                        onClick={handleCancelEdit}
+                        disabled={updateLoading}
+                        className="btn-cancel"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        onClick={handleSaveChanges}
+                        disabled={updateLoading}
+                        className="btn-save"
+                      >
+                        {updateLoading ? "Guardando..." : "Guardar Cambios"}
+                      </button>
                     </div>
                   </div>
                 )}
+                {/* Tab Trabajo */}
+                {activeTab === "trabajo" && (
+                  <TabSection
+                    title="Información Laboral"
+                    showActions={false}
+                    fields={[
+                      { label: "Estado", value: riderDetails.status },
+                      { label: "Tipo de Contrato", value: riderDetails.contractType },
+                      { label: "Nombre del Contrato", value: riderDetails.contractName },
+                      { label: "Puesto", value: riderDetails.jobTitle },
+                      {
+                        label: "Ciudad de Trabajo",
+                        value: riderDetails.cityName ||
+                               cities.find(city => city.id === riderDetails.cityId)?.name ||
+                               `Ciudad ID: ${riderDetails.cityId}`
+                      },
+                      { label: "Empresa ID", value: riderDetails.companyId },
+                      { label: "Inicio de Contrato", value: riderDetails.contractStartDate, formatter: formatters.date },
+                      { label: "Fin de Contrato", value: riderDetails.contractEndDate, formatter: formatters.date },
+                      { label: "Turno Activo", value: riderDetails.activeShiftStartedAt || "Sin turno activo" },
+                    ]}
+                  />
+                )}
                 {/* Tab Vehículo */}
                 {activeTab === "vehiculo" && (
-                  <div className="detail-section">
-                    <h3>Información del Vehículo</h3>
-
+                  <TabSection
+                    title="Información del Vehículo"
+                    showActions={false}
+                    fields={[
+                      { label: "Tiene Caja", value: riderDetails.hasBox, formatter: formatters.boolean },
+                      { label: "Material Recibido", value: riderDetails.materialReceived, formatter: formatters.boolean },
+                    ]}
+                  >
+                    {/* Custom content: Current Vehicle */}
                     {riderDetails.currentVehicle && (
-                      <div className="vehicle-info">
+                      <div className="vehicle-info" style={{ marginBottom: "20px" }}>
                         <h4>Vehículo Actual</h4>
                         <div className="detail-grid">
                           <div className="detail-item">
-                            <label>Nombre:</label>
-                            <span>
-                              {riderDetails.currentVehicle.name || "N/A"}
-                            </span>
+                            <span className="detail-label">Nombre:</span>
+                            <span className="detail-value">{riderDetails.currentVehicle.name || "N/A"}</span>
                           </div>
                           <div className="detail-item">
-                            <label>ID:</label>
-                            <span>
-                              {riderDetails.currentVehicle.id || "N/A"}
-                            </span>
+                            <span className="detail-label">ID:</span>
+                            <span className="detail-value">{riderDetails.currentVehicle.id || "N/A"}</span>
                           </div>
                           <div className="detail-item">
-                            <label>Velocidad por defecto:</label>
-                            <span>
+                            <span className="detail-label">Velocidad por defecto:</span>
+                            <span className="detail-value">
                               {riderDetails.currentVehicle.defaultSpeed
                                 ? `${riderDetails.currentVehicle.defaultSpeed} km/h`
                                 : "N/A"}
                             </span>
                           </div>
                           <div className="detail-item">
-                            <label>Perfil:</label>
-                            <span>
-                              {riderDetails.currentVehicle.profile || "N/A"}
-                            </span>
+                            <span className="detail-label">Perfil:</span>
+                            <span className="detail-value">{riderDetails.currentVehicle.profile || "N/A"}</span>
                           </div>
                         </div>
                       </div>
                     )}
 
-                    {riderDetails.assignedVehicles &&
-                      riderDetails.assignedVehicles.length > 0 && (
-                        <div className="assigned-vehicles">
-                          <h4>Vehículos Asignados</h4>
-                          <div className="vehicles-list">
-                            {riderDetails.assignedVehicles.map(
-                              (vehicle, index) => (
-                                <div key={index} className="vehicle-card">
-                                  <span>
-                                    {vehicle.vehicleTypeName || "Sin nombre"}
-                                  </span>
-                                  <span
-                                    className={
-                                      vehicle.active ? "active" : "inactive"
-                                    }
-                                  >
-                                    {vehicle.active ? "Activo" : "Inactivo"}
-                                  </span>
-                                </div>
-                              )
-                            )}
-                          </div>
+                    {/* Custom content: Assigned Vehicles */}
+                    {riderDetails.assignedVehicles && riderDetails.assignedVehicles.length > 0 && (
+                      <div className="assigned-vehicles">
+                        <h4>Vehículos Asignados</h4>
+                        <div className="vehicles-list">
+                          {riderDetails.assignedVehicles.map((vehicle, index) => (
+                            <div key={index} className="vehicle-card">
+                              <span>{vehicle.vehicleTypeName || "Sin nombre"}</span>
+                              <span className={vehicle.active ? "active" : "inactive"}>
+                                {vehicle.active ? "Activo" : "Inactivo"}
+                              </span>
+                            </div>
+                          ))}
                         </div>
-                      )}
-
-                    <div className="detail-grid" style={{ marginTop: "20px" }}>
-                      <div className="detail-item">
-                        <label>Tiene Caja:</label>
-                        <span>{formatters.boolean(riderDetails.hasBox)}</span>
                       </div>
-                      <div className="detail-item">
-                        <label>Material Recibido:</label>
-                        <span>
-                          {formatters.boolean(riderDetails.materialReceived)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                    )}
+                  </TabSection>
                 )}
                 {/* Tab Rendimiento */}
                 {activeTab === "rendimiento" && (
-                  <div className="detail-section">
-                    <h3>Métricas de Rendimiento</h3>
-
+                  <TabSection
+                    title="Métricas de Rendimiento"
+                    showActions={false}
+                  >
                     {riderDetails.dataSource === "ROOSTER_ONLY" ? (
-                      <div
-                        style={{
-                          padding: "40px",
-                          textAlign: "center",
-                          backgroundColor: "#252525",
-                          borderRadius: "8px",
-                          border: "1px solid #404040",
-                        }}
-                      >
-                        <h4 style={{ color: "#fbbf24" }}>
-                          Métricas no disponibles
-                        </h4>
-                        <p style={{ color: "#a0a0a0" }}>
-                          Las métricas solo están disponibles cuando el rider
-                          está activo.
+                      <div className="metrics-unavailable">
+                        <h4>Métricas no disponibles</h4>
+                        <p>
+                          Las métricas solo están disponibles cuando el rider está activo.
                         </p>
-                        <p style={{ fontSize: "12px", color: "#666666" }}>
-                          Los datos de rendimiento, entregas y billetera se
-                          actualizan en tiempo real cuando el rider está
-                          trabajando.
+                        <p className="hint">
+                          Los datos de rendimiento, entregas y billetera se actualizan en tiempo real cuando el rider está trabajando.
                         </p>
                       </div>
                     ) : (
                       <>
+                        {/* Entregas */}
                         {riderDetails.deliveries && (
                           <div className="performance-card">
                             <h4>Entregas</h4>
                             <div className="detail-grid">
-                              <div className="detail-item">
-                                <label>Entrega Activa:</label>
-                                <span>
-                                  {formatters.boolean(
-                                    riderDetails.deliveries.hasActiveDelivery
-                                  )}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Completadas:</label>
-                                <span className="metric-number">
-                                  {riderDetails.deliveries
-                                    .completedDeliveriesCount || 0}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Canceladas:</label>
-                                <span className="metric-number">
-                                  {riderDetails.deliveries
-                                    .cancelledDeliveriesCount || 0}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Canceladas por Issue:</label>
-                                <span className="metric-number">
-                                  {riderDetails.deliveries
-                                    .cancelledByIssueService || 0}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Canceladas por Otros:</label>
-                                <span className="metric-number">
-                                  {riderDetails.deliveries
-                                    .cancelledByOtherReasons || 0}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Aceptadas:</label>
-                                <span className="metric-number">
-                                  {riderDetails.deliveries
-                                    .acceptedDeliveriesCount || 0}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Tiempo espera Pickup:</label>
-                                <span className="metric-number">
-                                  {formatters.timeSpent(
-                                    riderDetails.deliveries.totalPickupWaitTime
-                                  )}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Tiempo espera Dropoff:</label>
-                                <span className="metric-number">
-                                  {formatters.timeSpent(
-                                    riderDetails.deliveries.totalDropoffWaitTime
-                                  )}
-                                </span>
-                              </div>
+                              {[
+                                { label: "Entrega Activa", value: riderDetails.deliveries.hasActiveDelivery, formatter: formatters.boolean },
+                                { label: "Completadas", value: riderDetails.deliveries.completedDeliveriesCount || 0 },
+                                { label: "Canceladas", value: riderDetails.deliveries.cancelledDeliveriesCount || 0 },
+                                { label: "Canceladas por Issue", value: riderDetails.deliveries.cancelledByIssueService || 0 },
+                                { label: "Canceladas por Otros", value: riderDetails.deliveries.cancelledByOtherReasons || 0 },
+                                { label: "Aceptadas", value: riderDetails.deliveries.acceptedDeliveriesCount || 0 },
+                                { label: "Tiempo espera Pickup", value: riderDetails.deliveries.totalPickupWaitTime, formatter: formatters.timeSpent },
+                                { label: "Tiempo espera Dropoff", value: riderDetails.deliveries.totalDropoffWaitTime, formatter: formatters.timeSpent },
+                              ].map((field, index) => (
+                                <div key={index} className="detail-item">
+                                  <span className="detail-label">{field.label}:</span>
+                                  <span className="detail-value">
+                                    {field.formatter ? field.formatter(field.value) : (field.value ?? "N/A")}
+                                  </span>
+                                </div>
+                              ))}
                             </div>
 
-                            {/* Mostrar direcciones de entrega activas si existen */}
-                            {riderDetails.deliveries.activeDropoffAddresses &&
-                              riderDetails.deliveries.activeDropoffAddresses
-                                .length > 0 && (
-                                <div style={{ marginTop: "20px" }}>
-                                  <h5
-                                    style={{
-                                      marginBottom: "10px",
-                                      color: "#3b82f6",
-                                    }}
-                                  >
-                                    📍 Direcciones de Entrega Activas:
-                                  </h5>
-                                  <ul
-                                    style={{
-                                      listStyle: "none",
-                                      padding: "0",
-                                      margin: "0",
-                                    }}
-                                  >
-                                    {riderDetails.deliveries.activeDropoffAddresses.map(
-                                      (address, index) => (
-                                        <li
-                                          key={index}
-                                          style={{
-                                            padding: "8px",
-                                            color: "#e0e0e0e0",
-                                            backgroundColor: "#252525",
-                                            borderRadius: "4px",
-                                            marginBottom: "8px",
-                                            border: "1px solid #404040",
-                                            fontSize: "14px",
-                                          }}
-                                        >
-                                          {index + 1}. {address}
-                                        </li>
-                                      )
-                                    )}
-                                  </ul>
-                                </div>
-                              )}
+                            {/* Direcciones de entrega activas */}
+                            {riderDetails.deliveries.activeDropoffAddresses?.length > 0 && (
+                              <div style={{ marginTop: "20px" }}>
+                                <h5 className="active-dropoff-header">
+                                  Direcciones de Entrega Activas:
+                                </h5>
+                                <ul className="active-dropoff-list">
+                                  {riderDetails.deliveries.activeDropoffAddresses.map((address, index) => (
+                                    <li key={index} className="active-dropoff-item">
+                                      {index + 1}. {address}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
                           </div>
                         )}
 
+                        {/* Tasas de Rendimiento */}
                         {riderDetails.performance && (
                           <div className="performance-card">
                             <h4>Tasas de Rendimiento</h4>
                             <div className="detail-grid">
-                              <div className="detail-item">
-                                <label>Tasa de Utilización:</label>
-                                <span className="metric-percentage">
-                                  {formatters.percentage(
-                                    riderDetails.performance.utilizationRate
-                                  )}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Tasa de Aceptación:</label>
-                                <span className="metric-percentage">
-                                  {formatters.percentage(
-                                    riderDetails.performance.acceptanceRate
-                                  )}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Tasa de Reasignación:</label>
-                                <span className="metric-percentage">
-                                  {formatters.percentage(
-                                    riderDetails.performance.reassignmentRate
-                                  )}
-                                </span>
-                              </div>
+                              {[
+                                { label: "Tasa de Utilización", value: riderDetails.performance.utilizationRate, formatter: formatters.percentage },
+                                { label: "Tasa de Aceptación", value: riderDetails.performance.acceptanceRate, formatter: formatters.percentage },
+                              ].map((field, index) => (
+                                <div key={index} className="detail-item">
+                                  <span className="detail-label">{field.label}:</span>
+                                  <span className="detail-value metric-percentage">
+                                    {field.formatter(field.value)}
+                                  </span>
+                                </div>
+                              ))}
                             </div>
                           </div>
                         )}
 
+                        {/* Tiempo */}
                         {riderDetails.performance?.timeSpent && (
                           <div className="performance-card">
                             <h4>Tiempo</h4>
                             <div className="detail-grid">
-                              <div className="detail-item">
-                                <label>Trabajado:</label>
-                                <span>
-                                  {formatters.timeSpent(
-                                    riderDetails.performance.timeSpent
-                                      .workedSeconds
-                                  )}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>En descanso:</label>
-                                <span>
-                                  {formatters.timeSpent(
-                                    riderDetails.performance.timeSpent
-                                      .breakSeconds
-                                  )}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Tarde:</label>
-                                <span>
-                                  {formatters.timeSpent(
-                                    riderDetails.performance.timeSpent
-                                      .lateSeconds
-                                  )}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Número de descansos:</label>
-                                <span>
-                                  {riderDetails.performance.timeSpent
-                                    .numberOfBreaks || 0}
-                                </span>
-                              </div>
+                              {[
+                                { label: "Trabajado", value: riderDetails.performance.timeSpent.workedSeconds, formatter: formatters.timeSpent },
+                                { label: "En descanso", value: riderDetails.performance.timeSpent.breakSeconds, formatter: formatters.timeSpent },
+                                { label: "Tarde", value: riderDetails.performance.timeSpent.lateSeconds, formatter: formatters.timeSpent },
+                                { label: "Número de descansos", value: riderDetails.performance.timeSpent.numberOfBreaks || 0 },
+                              ].map((field, index) => (
+                                <div key={index} className="detail-item">
+                                  <span className="detail-label">{field.label}:</span>
+                                  <span className="detail-value">
+                                    {field.formatter ? field.formatter(field.value) : field.value}
+                                  </span>
+                                </div>
+                              ))}
                             </div>
                           </div>
                         )}
 
+                        {/* Billetera */}
                         {riderDetails.wallet && (
                           <div className="performance-card">
                             <h4>Billetera</h4>
                             <div className="detail-grid">
-                              <div className="detail-item">
-                                <label>Balance:</label>
-                                <span className="metric-money">
-                                  {formatters.currency(
-                                    riderDetails.wallet.balance
-                                  )}
-                                </span>
-                              </div>
-                              <div className="detail-item">
-                                <label>Estado del Límite:</label>
-                                <span>
-                                  {riderDetails.wallet.limitStatus || "Normal"}
-                                </span>
-                              </div>
+                              {[
+                                { label: "Balance", value: riderDetails.wallet.balance, formatter: formatters.currency, className: "metric-money" },
+                                { label: "Estado del Límite", value: riderDetails.wallet.limitStatus || "Normal" },
+                              ].map((field, index) => (
+                                <div key={index} className="detail-item">
+                                  <span className="detail-label">{field.label}:</span>
+                                  <span className={`detail-value ${field.className || ''}`}>
+                                    {field.formatter ? field.formatter(field.value) : field.value}
+                                  </span>
+                                </div>
+                              ))}
                             </div>
                           </div>
                         )}
                       </>
                     )}
-                  </div>
+                  </TabSection>
                 )}
                 {/* Tab Ubicación */}
                 {activeTab === "ubicacion" && (
-                  <div className="detail-section">
-                    <h3>Información de Ubicación</h3>
-
-                    {riderDetails.currentLocation &&
-                    riderDetails.currentLocation.latitude !== null &&
-                    riderDetails.currentLocation.longitude !== null ? (
-                      <div className="location-info">
-                        <div className="detail-grid">
-                          <div className="detail-item">
-                            <label>Latitud:</label>
-                            <span>
-                              {riderDetails.currentLocation.latitude?.toFixed(
-                                6
-                              ) || "N/A"}
-                            </span>
-                          </div>
-                          <div className="detail-item">
-                            <label>Longitud:</label>
-                            <span>
-                              {riderDetails.currentLocation.longitude?.toFixed(
-                                6
-                              ) || "N/A"}
-                            </span>
-                          </div>
-                          <div className="detail-item">
-                            <label>Precisión:</label>
-                            <span>
-                              {riderDetails.currentLocation.accuracy
-                                ? `${riderDetails.currentLocation.accuracy.toFixed(
-                                    2
-                                  )} metros`
-                                : "No disponible"}
-                            </span>
-                          </div>
-                          <div className="detail-item">
-                            <label>Última actualización:</label>
-                            <span>
-                              {riderDetails.currentLocation.locationUpdatedAt ||
-                                "No disponible"}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div
-                          className="map-links"
-                          style={{
-                            display: "flex",
-                            gap: "10px",
-                            marginTop: "20px",
+                  <TabSection
+                    title="Información de Ubicación"
+                    showActions={false}
+                    fields={
+                      riderDetails.currentLocation?.latitude && riderDetails.currentLocation?.longitude
+                        ? [
+                            {
+                              label: "Latitud",
+                              value: riderDetails.currentLocation.latitude?.toFixed(6)
+                            },
+                            {
+                              label: "Longitud",
+                              value: riderDetails.currentLocation.longitude?.toFixed(6)
+                            },
+                            {
+                              label: "Precisión",
+                              value: riderDetails.currentLocation.accuracy
+                                ? `${riderDetails.currentLocation.accuracy.toFixed(2)} metros`
+                                : "No disponible"
+                            },
+                            {
+                              label: "Última actualización",
+                              value: riderDetails.currentLocation.locationUpdatedAt || "No disponible"
+                            },
+                          ]
+                        : null
+                    }
+                  >
+                    {/* Custom content: Map buttons */}
+                    {riderDetails.currentLocation?.latitude && riderDetails.currentLocation?.longitude ? (
+                      <div className="map-buttons">
+                        <a
+                          href={`https://www.google.com/maps?q=${riderDetails.currentLocation.latitude},${riderDetails.currentLocation.longitude}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-map"
+                        >
+                          Ver en Google Maps
+                        </a>
+                        <button
+                          className="btn-map btn-internal-map"
+                          onClick={() => {
+                            const event = new CustomEvent("centerMapOnRider", {
+                              detail: {
+                                riderId: riderId,
+                                latitude: riderDetails.currentLocation.latitude,
+                                longitude: riderDetails.currentLocation.longitude,
+                                riderData: {
+                                  employeeId: riderId,
+                                  name: riderDetails.name,
+                                  status: riderDetails.status,
+                                  hasActiveDelivery: riderDetails.deliveries?.hasActiveDelivery,
+                                  vehicleName: riderDetails.currentVehicle?.name,
+                                  cityId: riderDetails.cityId,
+                                },
+                              },
+                            });
+                            window.dispatchEvent(event);
+                            onClose();
                           }}
                         >
-                          <a
-                            href={`https://www.google.com/maps?q=${riderDetails.currentLocation.latitude},${riderDetails.currentLocation.longitude}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-map"
-                            style={{
-                              padding: "10px 20px",
-                              backgroundColor: "#3b82f6",
-                              color: "white",
-                              textDecoration: "none",
-                              borderRadius: "6px",
-                              display: "inline-block",
-                            }}
-                          >
-                            📍 Ver en Google Maps
-                          </a>
-                          <button
-                            className="btn-map btn-internal-map"
-                            onClick={() => {
-                              // Emitir evento para centrar el mapa
-                              const event = new CustomEvent(
-                                "centerMapOnRider",
-                                {
-                                  detail: {
-                                    riderId: riderId,
-                                    latitude:
-                                      riderDetails.currentLocation.latitude,
-                                    longitude:
-                                      riderDetails.currentLocation.longitude,
-                                    riderData: {
-                                      employeeId: riderId,
-                                      name: riderDetails.name,
-                                      status: riderDetails.status,
-                                      hasActiveDelivery:
-                                        riderDetails.deliveries
-                                          ?.hasActiveDelivery,
-                                      vehicleName:
-                                        riderDetails.currentVehicle?.name,
-                                      cityId: riderDetails.cityId,
-                                    },
-                                  },
-                                }
-                              );
-                              window.dispatchEvent(event);
-                              console.log(
-                                "🗺️ Evento emitido para centrar mapa en rider:",
-                                riderId
-                              );
-
-                              // Cerrar el modal
-                              onClose();
-                            }}
-                            style={{
-                              padding: "10px 20px",
-                              backgroundColor: "#22c55e",
-                              color: "white",
-                              border: "none",
-                              borderRadius: "6px",
-                              cursor: "pointer",
-                            }}
-                          >
-                            🗺️ Ver en el mapa
-                          </button>
-                        </div>
+                          Ver en el mapa
+                        </button>
                       </div>
                     ) : (
                       <p className="no-data">
                         No hay información de ubicación disponible
                         <br />
                         <small>
-                          La ubicación solo está disponible cuando el rider está
-                          activo.
+                          La ubicación solo está disponible cuando el rider está activo.
                         </small>
                       </p>
                     )}
 
-                    {riderDetails.startingPoints &&
-                      riderDetails.startingPoints.length > 0 && (
-                        <div className="starting-points">
-                          <h4>Puntos de Inicio</h4>
-                          <div className="points-list">
-                            {riderDetails.startingPoints.map((point, index) => (
-                              <div key={index} className="point-item">
-                                <span>{point.name || "Sin nombre"}</span>
-                                <span className="point-city">
-                                  Ciudad ID: {point.cityId || "N/A"}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
+                    {/* Custom content: Starting points list */}
+                    {riderDetails.startingPoints && riderDetails.startingPoints.length > 0 && (
+                      <div className="starting-points">
+                        <h4>Puntos de Inicio</h4>
+                        <div className="points-list">
+                          {riderDetails.startingPoints.map((point, index) => (
+                            <div key={index} className="point-item">
+                              <span>{point.name || "Sin nombre"}</span>
+                              <span className="point-city">Ciudad ID: {point.cityId || "N/A"}</span>
+                            </div>
+                          ))}
                         </div>
-                      )}
-                  </div>
+                      </div>
+                    )}
+                  </TabSection>
                 )}
                 {activeTab === "metricas" && (
                   <div className="detail-section">
                     <h3>Métricas Diarias</h3>
-                    <Calendar riderId={riderId} apiUrl={urls.base} />
+                    <Calendar riderId={riderId} />
                   </div>
                 )}
               </div>

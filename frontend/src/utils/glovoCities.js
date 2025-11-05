@@ -581,6 +581,3 @@ export const CITY_STATS = {
   unconfigured: Object.values(ALL_GLOVO_CITIES_RAW).filter(c => !c.configured).length,
 };
 
-console.log(`[GlovoCities] 🏙️ Total de ciudades Glovo: ${CITY_STATS.total}`);
-console.log(`[GlovoCities] ✅ Configuradas (con GeoJSON): ${CITY_STATS.configured}`);
-console.log(`[GlovoCities] ⚠️ Sin configurar: ${CITY_STATS.unconfigured}`);

@@ -5,6 +5,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import TenantSelector from "./components/TenantSelector";
 import MapPage from "./pages/MapPage";
 import OnboardingPage from "./pages/OnboardingPage";
+import { DarkModeProvider } from "./context/DarkModeContext";
 
 /**
  * RiTrack App - Multi-Tenant SAAS Application
@@ -27,8 +28,9 @@ import OnboardingPage from "./pages/OnboardingPage";
  */
 function App() {
   return (
-    <AuthProvider>
-      <Routes>
+    <DarkModeProvider>
+      <AuthProvider>
+        <Routes>
         {/* Dashboard de riders (PROTEGIDA) */}
         <Route
           path="/"
@@ -48,7 +50,8 @@ function App() {
         {/* Cualquier otra ruta redirige al dashboard */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </AuthProvider>
+      </AuthProvider>
+    </DarkModeProvider>
   );
 }
 

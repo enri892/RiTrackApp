@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { getCities } from '../../../../config/companies';
 import { RIDER_STATUS, CONTRACT_TYPES } from '../../../../utils/constants';
 
-function FilterForm({ formData, onFormChange, onSearch, onClearFilters, company }) {
-    const CITIES = getCities(company);
+function FilterForm({ formData, onFormChange, onSearch, onClearFilters, tenantCities = [], tenantName = 'TENANT' }) {
+    // ✅ MULTI-TENANT: Usar ciudades del tenant pasadas como prop
+    const CITIES = tenantCities;
     const [cityName, setCityName] = useState('');
 
     // Sincronizar el nombre de la ciudad con el ID del formData
@@ -54,21 +54,18 @@ function FilterForm({ formData, onFormChange, onSearch, onClearFilters, company 
     // Función para manejar el submit del formulario
     const handleSubmit = (e) => {
         e.preventDefault();
-        console.log("🔍 Submit del formulario con datos:", formData);
         onSearch();
     };
 
     // Función para manejar el botón de búsqueda
     const handleSearchClick = (e) => {
         e.preventDefault();
-        console.log("🔍 Click en botón buscar con datos:", formData);
         onSearch();
     };
 
     // Función para manejar el botón de limpiar
     const handleClearClick = (e) => {
         e.preventDefault();
-        console.log("🗑️ Click en botón limpiar");
         setCityName('');
         onClearFilters();
     };
@@ -111,14 +108,14 @@ function FilterForm({ formData, onFormChange, onSearch, onClearFilters, company 
                         fontSize: '16px',
                         fontWeight: '600'
                     }}>
-                        Filtros para {company?.toUpperCase() || 'EMPRESA'}
+                        Filtros para {tenantName.toUpperCase()}
                     </h3>
                     <p style={{
                         margin: '5px 0 0 0',
                         color: '#888888',
                         fontSize: '12px'
                     }}>
-                        {CITIES.length} ciudades disponibles
+                        {CITIES.length} {CITIES.length === 1 ? 'ciudad disponible' : 'ciudades disponibles'}
                     </p>
                 </div>
 
@@ -175,7 +172,7 @@ function FilterForm({ formData, onFormChange, onSearch, onClearFilters, company 
                     </p>
                     <p style={{ margin: 0 }}>
                         <label htmlFor="city" style={labelStyle}>
-                            Ciudad ({company?.toUpperCase()}):
+                            Ciudad:
                         </label>
                         <input
                             type="text"

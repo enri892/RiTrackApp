@@ -52,7 +52,11 @@
       "Bash(fi)",
       "Read(//h/Mi unidad/Obsidian/Hargos/**)",
       "WebSearch",
-      "Bash(find:*)"
+      "Bash(find:*)",
+      "Bash(test:*)",
+      "Bash(timeout 30 ./mvnw:*)",
+      "Bash(cat:*)",
+      "Bash(git stash:*)"
     ],
     "deny": [],
     "ask": []

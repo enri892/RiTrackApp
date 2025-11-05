@@ -201,14 +201,6 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
     const pageSize = 20;
     const totalPages = Math.ceil(filtered.length / pageSize);
 
-    console.log("🔄 Recalculando filteredPageInfo:", {
-      totalOriginal: totalMetricsData.totalElements,
-      allTotalDataLength: allTotalData?.length,
-      ciudadesSeleccionadas: selectedCities,
-      filteredLength: filtered.length,
-      totalPages: totalPages,
-    });
-
     return {
       totalPages: totalPages,
       totalElements: filtered.length,
@@ -282,7 +274,6 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
 
         setAllTotalData(allData);
         setFetchingAll(false);
-        console.log(`Cargados ${allData.length} riders totales`);
       }
     } catch (err) {
       console.error("Error fetching total metrics:", err);
@@ -343,7 +334,6 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
 
         setAllTotalData(allData);
         setFetchingAll(false);
-        console.log(`Cargados ${allData.length} riders totales`);
       }
     } catch (err) {
       console.error("Error fetching weekly metrics:", err);

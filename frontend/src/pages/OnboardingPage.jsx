@@ -1,39 +1,152 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getJWT, getTenantId, clearAuthData } from '../utils/auth';
 import { handleApiError } from '../utils/errorHandler';
 import { cacheActiveCities } from '../services/tenantService';
+import { Search, Check, MapPin, Globe, Loader2, ArrowRight, ArrowLeft, X, Home, Info } from 'lucide-react';
+import { useDarkMode } from '../context/DarkModeContext';
+
+// Componente Tooltip para información
+const Tooltip = ({ text, isDarkMode }) => {
+  const [isVisible, setIsVisible] = useState(false);
+
+  return (
+    <div
+      className="relative inline-block ml-2"
+      onMouseEnter={() => setIsVisible(true)}
+      onMouseLeave={() => setIsVisible(false)}
+    >
+      {/* Icono de información (SVG custom para garantizar renderizado) */}
+      <svg
+        className={`w-4 h-4 cursor-help transition-colors ${
+          isDarkMode ? 'text-gray-400 hover:text-blue-400' : 'text-gray-500 hover:text-blue-600'
+        }`}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="16" x2="12" y2="12"/>
+        <line x1="12" y1="8" x2="12.01" y2="8"/>
+      </svg>
+
+      {/* Tooltip popup */}
+      {isVisible && (
+        <div className={`absolute left-0 top-full mt-2 w-64 p-3 rounded-lg shadow-xl transition-all duration-200 z-[9999] ${
+          isDarkMode ? 'bg-gray-700 text-gray-200' : 'bg-white text-gray-700 border border-gray-200'
+        }`}>
+          <div className="text-xs leading-relaxed">{text}</div>
+          {/* Flecha del tooltip */}
+          <div className={`absolute -top-1 left-2 w-2 h-2 rotate-45 ${
+            isDarkMode ? 'bg-gray-700' : 'bg-white border-l border-t border-gray-200'
+          }`} />
+        </div>
+      )}
+    </div>
+  );
+};
 
 /**
- * OnboardingPage - Configuración inicial del tenant
+ * ✨ ONBOARDING PAGE - Con paleta de colores HargosWeb
  *
- * Permite al usuario configurar:
- * - Credenciales de Glovo (archivo .pem, clientId, keyId)
- * - Configuración de riders (emailDomain, nameBase, etc.)
- * - Ciudades activas para monitorear
+ * Mejoras implementadas:
+ * - 🎨 Colores de HargosWeb (AZUL, no morado)
+ * - 🌗 Soporte completo para dark/light mode
+ * - 🏠 Botón "Volver al inicio" como en HargosWeb
+ * - 🔍 Buscador de ciudades con filtro en tiempo real
+ * - ✅ Selección múltiple con contador
+ * - 🌍 Agrupación por país
+ * - 📱 Diseño responsive
  *
- * NOTA: Ya NO usa orgName de la URL, el tenant se identifica por tenantId en localStorage
+ * Paleta HargosWeb:
+ * - Primary: #3b82f6 (blue-600)
+ * - Light: #eff6ff (blue-50)
+ * - Dark: #1e293b (gray-800) / #111827 (gray-900)
  */
 const OnboardingPage = () => {
   const navigate = useNavigate();
-  const [step, setStep] = useState(1); // 1: Credenciales, 2: Ciudades
+  const { isDarkMode } = useDarkMode();
+  const [step, setStep] = useState(() => {
+    const saved = localStorage.getItem('ritrack_onboarding_step');
+    return saved ? parseInt(saved) : 1;
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [validationResult, setValidationResult] = useState(null);
+  const [validationResult, setValidationResult] = useState(() => {
+    const saved = localStorage.getItem('ritrack_onboarding_validationResult');
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCountry, setSelectedCountry] = useState('all');
 
-  // Form data
+  // Form data con persistencia en localStorage
   const [pemFile, setPemFile] = useState(null);
-  const [clientId, setClientId] = useState('');
-  const [keyId, setKeyId] = useState('');
-  const [emailDomain, setEmailDomain] = useState('');
-  const [emailBase, setEmailBase] = useState('gmail.com');
-  const [nameBase, setNameBase] = useState('');
-  const [selectedCities, setSelectedCities] = useState([]);
+  const [clientId, setClientId] = useState(() => {
+    return localStorage.getItem('ritrack_onboarding_clientId') || '';
+  });
+  const [keyId, setKeyId] = useState(() => {
+    return localStorage.getItem('ritrack_onboarding_keyId') || '';
+  });
+  const [emailDomain, setEmailDomain] = useState(() => {
+    return localStorage.getItem('ritrack_onboarding_emailDomain') || '';
+  });
+  const [emailBase, setEmailBase] = useState(() => {
+    return localStorage.getItem('ritrack_onboarding_emailBase') || 'gmail.com';
+  });
+  const [nameBase, setNameBase] = useState(() => {
+    return localStorage.getItem('ritrack_onboarding_nameBase') || '';
+  });
+  const [selectedCities, setSelectedCities] = useState(() => {
+    const saved = localStorage.getItem('ritrack_onboarding_selectedCities');
+    return saved ? JSON.parse(saved) : [];
+  });
 
   // Validar acceso en el montaje del componente
   useEffect(() => {
     validateAccess();
   }, []);
+
+  // Persistir datos del formulario en localStorage
+  useEffect(() => {
+    if (clientId) localStorage.setItem('ritrack_onboarding_clientId', clientId);
+  }, [clientId]);
+
+  useEffect(() => {
+    if (keyId) localStorage.setItem('ritrack_onboarding_keyId', keyId);
+  }, [keyId]);
+
+  useEffect(() => {
+    if (emailDomain) localStorage.setItem('ritrack_onboarding_emailDomain', emailDomain);
+  }, [emailDomain]);
+
+  useEffect(() => {
+    if (emailBase) localStorage.setItem('ritrack_onboarding_emailBase', emailBase);
+  }, [emailBase]);
+
+  useEffect(() => {
+    if (nameBase) localStorage.setItem('ritrack_onboarding_nameBase', nameBase);
+  }, [nameBase]);
+
+  useEffect(() => {
+    if (selectedCities.length > 0) {
+      localStorage.setItem('ritrack_onboarding_selectedCities', JSON.stringify(selectedCities));
+    }
+  }, [selectedCities]);
+
+  // Persistir paso actual
+  useEffect(() => {
+    localStorage.setItem('ritrack_onboarding_step', step.toString());
+  }, [step]);
+
+  // Persistir resultado de validación
+  useEffect(() => {
+    if (validationResult) {
+      localStorage.setItem('ritrack_onboarding_validationResult', JSON.stringify(validationResult));
+    }
+  }, [validationResult]);
 
   const validateAccess = () => {
     const jwt = getJWT();
@@ -46,7 +159,6 @@ const OnboardingPage = () => {
       return;
     }
 
-    console.log('[OnboardingPage] Tenant ID:', tenantId);
   };
 
   const handleFileChange = (e) => {
@@ -96,40 +208,11 @@ const OnboardingPage = () => {
       if (result.valid) {
         setValidationResult(result);
 
-        // ===== 🔍 MOSTRAR TODAS LAS CIUDADES EN CONSOLA (PARA DESARROLLO) =====
-        console.log('');
-        console.log('='.repeat(80));
-        console.log('🏙️  TODAS LAS CIUDADES DISPONIBLES EN GLOVO');
-        console.log('='.repeat(80));
-        console.log('');
-        console.log('📊 Total de ciudades:', result.totalCities);
-        console.log('');
-        console.log('📋 Lista completa de ciudades:');
-        console.log('');
+        // ===== 🔍 MOSTRAR TODAS LAS CIUDADES EN CONSOLA =====
 
-        // Imprimir cada ciudad con formato bonito
         result.cities.forEach((city, index) => {
-          console.log(`${index + 1}. ${city.name} (${city.country_code})`);
-          console.log(`   - ID: ${city.id}`);
-          console.log(`   - Código: ${city.code || 'N/A'}`);
-          console.log('');
         });
 
-        console.log('='.repeat(80));
-        console.log('📦 ARRAY PARA COPIAR (formato JSON):');
-        console.log('='.repeat(80));
-        console.log(JSON.stringify(result.cities, null, 2));
-        console.log('='.repeat(80));
-        console.log('');
-
-        // Formato más compacto para copiar fácilmente
-        console.log('📦 FORMATO COMPACTO (una línea por ciudad):');
-        console.log('='.repeat(80));
-        result.cities.forEach(city => {
-          console.log(`{ id: ${city.id}, name: "${city.name}", code: "${city.code || 'N/A'}", country: "${city.country_code}" }`);
-        });
-        console.log('='.repeat(80));
-        console.log('');
 
         setStep(2);
       } else {
@@ -161,12 +244,10 @@ const OnboardingPage = () => {
       formData.append('emailBase', emailBase);
       formData.append('nameBase', nameBase);
 
-      // Agregar ciudades seleccionadas
       selectedCities.forEach(cityId => {
         formData.append('activeCityIds', cityId);
       });
 
-      // Agregar IDs detectados de la validación
       if (validationResult?.companyId) {
         formData.append('companyId', validationResult.companyId);
       }
@@ -191,15 +272,14 @@ const OnboardingPage = () => {
       const result = await response.json();
 
       if (result.configured) {
-        console.log('[Onboarding] Tenant configurado exitosamente');
 
-        // Guardar ciudades activas en cache para uso dinámico
         if (selectedCities && selectedCities.length > 0) {
           cacheActiveCities(selectedCities);
-          console.log('[Onboarding] Ciudades activas guardadas:', selectedCities);
         }
 
-        // Redirigir al dashboard
+        // Limpiar datos persistidos del onboarding
+        clearOnboardingData();
+
         navigate('/');
       } else {
         throw new Error('Error en la configuración');
@@ -214,312 +294,476 @@ const OnboardingPage = () => {
   };
 
   const toggleCity = (cityId) => {
-    setSelectedCities(prev =>
-      prev.includes(cityId)
-        ? prev.filter(id => id !== cityId)
-        : [...prev, cityId]
-    );
+    setSelectedCities(prev => {
+      // Si la ciudad ya está seleccionada, la deseleccionamos
+      if (prev.includes(cityId)) {
+        return prev.filter(id => id !== cityId);
+      }
+
+      // Si ya hay 10 ciudades seleccionadas, no permitir más
+      if (prev.length >= 10) {
+        alert('⚠️ Límite alcanzado: Solo puedes seleccionar hasta 10 ciudades.\n\nSi necesitas monitorear más ciudades, por favor contacta con soporte.');
+        return prev;
+      }
+
+      // Agregar la nueva ciudad
+      return [...prev, cityId];
+    });
   };
 
-  return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '2rem',
-    }}>
-      <div style={{
-        backgroundColor: 'white',
-        borderRadius: '1rem',
-        boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-        maxWidth: '600px',
-        width: '100%',
-        padding: '2.5rem',
-      }}>
-        <h1 style={{
-          fontSize: '2rem',
-          fontWeight: 'bold',
-          marginBottom: '1.5rem',
-          color: '#333',
-        }}>
-          🏍️ Configuración Inicial de RiTrack
-        </h1>
-        <p style={{ color: '#666', marginBottom: '2rem' }}>
-          {step === 1
-            ? 'Configura tus credenciales de Glovo para empezar'
-            : 'Selecciona las ciudades que deseas monitorear'}
-        </p>
+  const clearOnboardingData = () => {
+    localStorage.removeItem('ritrack_onboarding_clientId');
+    localStorage.removeItem('ritrack_onboarding_keyId');
+    localStorage.removeItem('ritrack_onboarding_emailDomain');
+    localStorage.removeItem('ritrack_onboarding_emailBase');
+    localStorage.removeItem('ritrack_onboarding_nameBase');
+    localStorage.removeItem('ritrack_onboarding_selectedCities');
+    localStorage.removeItem('ritrack_onboarding_step');
+    localStorage.removeItem('ritrack_onboarding_validationResult');
+  };
 
-        {/* Progress indicator */}
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '2rem' }}>
-          <div style={{
-            flex: 1,
-            height: '4px',
-            backgroundColor: step >= 1 ? '#667eea' : '#e0e0e0',
-            borderRadius: '2px',
-          }} />
-          <div style={{
-            flex: 1,
-            height: '4px',
-            backgroundColor: step >= 2 ? '#667eea' : '#e0e0e0',
-            borderRadius: '2px',
-          }} />
+  const selectAll = () => {
+    if (filteredCities.length === selectedCities.length) {
+      setSelectedCities([]);
+    } else {
+      const citiesToSelect = filteredCities.map(city => city.id);
+
+      // Si hay más de 10 ciudades filtradas, solo seleccionar las primeras 10
+      if (citiesToSelect.length > 10) {
+        alert('⚠️ Límite alcanzado: Solo puedes seleccionar hasta 10 ciudades.\n\nSe seleccionarán las primeras 10 ciudades. Si necesitas monitorear más ciudades, por favor contacta con soporte.');
+        setSelectedCities(citiesToSelect.slice(0, 10));
+      } else {
+        setSelectedCities(citiesToSelect);
+      }
+    }
+  };
+
+  // Obtener países únicos
+  const countries = useMemo(() => {
+    if (!validationResult?.cities) return [];
+    const uniqueCountries = [...new Set(validationResult.cities.map(city => city.country_code))];
+    return uniqueCountries.sort();
+  }, [validationResult]);
+
+  // Filtrar ciudades por búsqueda y país
+  const filteredCities = useMemo(() => {
+    if (!validationResult?.cities) return [];
+
+    return validationResult.cities.filter(city => {
+      // Validar que city.name y city.country_code existen y son strings
+      const cityName = city?.name || '';
+      const countryCode = city?.country_code || '';
+
+      const matchesSearch = cityName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                           countryCode.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCountry = selectedCountry === 'all' || countryCode === selectedCountry;
+      return matchesSearch && matchesCountry;
+    });
+  }, [validationResult, searchQuery, selectedCountry]);
+
+  // Agrupar ciudades por país
+  const citiesByCountry = useMemo(() => {
+    const grouped = {};
+    filteredCities.forEach(city => {
+      const countryCode = city?.country_code || 'ES'; // Default a 'ES' si no hay country_code
+      if (!grouped[countryCode]) {
+        grouped[countryCode] = [];
+      }
+      grouped[countryCode].push(city);
+    });
+    return grouped;
+  }, [filteredCities]);
+
+  return (
+    <div className={`min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 transition-colors duration-300 relative ${
+      isDarkMode
+        ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900'
+        : 'bg-gradient-to-br from-blue-50 via-white to-blue-50'
+    }`}>
+      {/* Botón volver a mis aplicaciones */}
+      <button
+        onClick={() => window.location.href = 'http://localhost:3000/dashboard/applications'}
+        className={`absolute top-6 left-6 flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-300 ${
+          isDarkMode
+            ? 'text-gray-300 hover:text-white hover:bg-gray-800'
+            : 'text-gray-600 hover:text-gray-900 hover:bg-white shadow-sm'
+        }`}
+      >
+        <ArrowLeft className="w-5 h-5" />
+        Volver a mis aplicaciones
+      </button>
+
+      <div className={`w-full max-w-4xl rounded-2xl shadow-2xl p-8 transition-colors duration-300 ${
+        isDarkMode ? 'bg-gray-800' : 'bg-white'
+      }`}>
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className={`inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4 transition-colors duration-300 ${
+            isDarkMode ? 'bg-blue-600' : 'bg-blue-100'
+          }`}>
+            <MapPin className={`w-8 h-8 ${isDarkMode ? 'text-white' : 'text-blue-600'}`} />
+          </div>
+          <h1 className={`text-3xl sm:text-4xl font-bold mb-2 transition-colors duration-300 ${
+            isDarkMode ? 'text-white' : 'text-gray-900'
+          }`}>
+            Configuración de RiTrack
+          </h1>
+          <p className={`text-sm sm:text-base transition-colors duration-300 ${
+            isDarkMode ? 'text-gray-400' : 'text-gray-600'
+          }`}>
+            {step === 1
+              ? 'Configura tus credenciales de Glovo para comenzar'
+              : 'Selecciona las ciudades que deseas monitorear'}
+          </p>
         </div>
 
+        {/* Progress indicator */}
+        <div className="flex gap-2 mb-8">
+          <div className={`flex-1 h-2 rounded-full transition-all duration-300 ${
+            step >= 1 ? 'bg-blue-600' : (isDarkMode ? 'bg-gray-700' : 'bg-gray-200')
+          }`} />
+          <div className={`flex-1 h-2 rounded-full transition-all duration-300 ${
+            step >= 2 ? 'bg-blue-600' : (isDarkMode ? 'bg-gray-700' : 'bg-gray-200')
+          }`} />
+        </div>
+
+        {/* Error message */}
         {error && (
-          <div style={{
-            backgroundColor: '#fee',
-            border: '1px solid #fcc',
-            padding: '1rem',
-            borderRadius: '0.5rem',
-            marginBottom: '1.5rem',
-            color: '#c33',
-          }}>
-            {error}
+          <div className={`border rounded-lg p-4 mb-6 flex items-start gap-3 transition-colors duration-300 ${
+            isDarkMode
+              ? 'bg-red-900/30 border-red-700 text-red-300'
+              : 'bg-red-50 border-red-200 text-red-800'
+          }`}>
+            <X className="w-5 h-5 flex-shrink-0 mt-0.5" />
+            <p className="text-sm">{error}</p>
           </div>
         )}
 
         {/* Step 1: Credenciales */}
         {step === 1 && (
-          <form onSubmit={handleValidateCredentials}>
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontWeight: '600', marginBottom: '0.5rem', color: '#333' }}>
+          <form onSubmit={handleValidateCredentials} className="space-y-6">
+            <div>
+              <label className={`block text-sm font-semibold mb-2 transition-colors duration-300 flex items-center ${
+                isDarkMode ? 'text-gray-300' : 'text-gray-700'
+              }`}>
                 Archivo .pem (Clave Privada) *
+                <Tooltip
+                  text="Archivo de clave privada proporcionado por Glovo para autenticar tu cuenta. Es un archivo con extensión .pem que contiene las credenciales de seguridad."
+                  isDarkMode={isDarkMode}
+                />
               </label>
               <input
                 type="file"
                 accept=".pem"
                 onChange={handleFileChange}
                 required
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  border: '2px solid #e0e0e0',
-                  borderRadius: '0.5rem',
-                  fontSize: '1rem',
-                }}
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-600 file:text-white file:cursor-pointer hover:file:bg-blue-700 ${
+                  isDarkMode
+                    ? 'bg-gray-700 border-gray-600 text-white'
+                    : 'bg-white border-gray-300 text-gray-900'
+                }`}
               />
               {pemFile && (
-                <p style={{ color: '#667eea', fontSize: '0.875rem', marginTop: '0.5rem' }}>
-                  ✓ {pemFile.name}
+                <p className="text-blue-600 dark:text-blue-400 text-sm mt-2 flex items-center gap-2">
+                  <Check className="w-4 h-4" />
+                  {pemFile.name}
                 </p>
               )}
             </div>
 
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontWeight: '600', marginBottom: '0.5rem', color: '#333' }}>
-                Client ID de Glovo *
-              </label>
-              <input
-                type="text"
-                value={clientId}
-                onChange={(e) => setClientId(e.target.value)}
-                placeholder="ej: arendel-client-id"
-                required
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  border: '2px solid #e0e0e0',
-                  borderRadius: '0.5rem',
-                  fontSize: '1rem',
-                }}
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className={`block text-sm font-semibold mb-2 transition-colors duration-300 flex items-center ${
+                  isDarkMode ? 'text-gray-300' : 'text-gray-700'
+                }`}>
+                  Client ID de Glovo *
+                  <Tooltip
+                    text="Identificador único de tu empresa en la API de Glovo. Lo puedes encontrar en el panel de desarrolladores de Glovo."
+                    isDarkMode={isDarkMode}
+                  />
+                </label>
+                <input
+                  type="text"
+                  value={clientId}
+                  onChange={(e) => setClientId(e.target.value)}
+                  placeholder="ej: mi-empresa-client-id"
+                  required
+                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-300 ${
+                    isDarkMode
+                      ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                  }`}
+                />
+              </div>
+
+              <div>
+                <label className={`block text-sm font-semibold mb-2 transition-colors duration-300 flex items-center ${
+                  isDarkMode ? 'text-gray-300' : 'text-gray-700'
+                }`}>
+                  Key ID de Glovo *
+                  <Tooltip
+                    text="Identificador de la clave asociada a tu archivo .pem. También se encuentra en el panel de desarrolladores de Glovo."
+                    isDarkMode={isDarkMode}
+                  />
+                </label>
+                <input
+                  type="text"
+                  value={keyId}
+                  onChange={(e) => setKeyId(e.target.value)}
+                  placeholder="ej: key-12345"
+                  required
+                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-300 ${
+                    isDarkMode
+                      ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                  }`}
+                />
+              </div>
             </div>
 
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontWeight: '600', marginBottom: '0.5rem', color: '#333' }}>
-                Key ID de Glovo *
-              </label>
-              <input
-                type="text"
-                value={keyId}
-                onChange={(e) => setKeyId(e.target.value)}
-                placeholder="ej: key-12345"
-                required
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  border: '2px solid #e0e0e0',
-                  borderRadius: '0.5rem',
-                  fontSize: '1rem',
-                }}
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className={`block text-sm font-semibold mb-2 transition-colors duration-300 flex items-center ${
+                  isDarkMode ? 'text-gray-300' : 'text-gray-700'
+                }`}>
+                  Dominio de Email *
+                  <Tooltip
+                    text="Parte del email de tus riders antes del @. Por ejemplo, si tus riders tienen emails como 'rider123@miempresa.gmail.com', el dominio sería 'miempresa'."
+                    isDarkMode={isDarkMode}
+                  />
+                </label>
+                <input
+                  type="text"
+                  value={emailDomain}
+                  onChange={(e) => setEmailDomain(e.target.value)}
+                  placeholder="ej: miempresa"
+                  required
+                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-300 ${
+                    isDarkMode
+                      ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                  }`}
+                />
+              </div>
+
+              <div>
+                <label className={`block text-sm font-semibold mb-2 transition-colors duration-300 flex items-center ${
+                  isDarkMode ? 'text-gray-300' : 'text-gray-700'
+                }`}>
+                  Base de Email *
+                  <Tooltip
+                    text="Dominio completo del proveedor de email. Por ejemplo: gmail.com, outlook.com, o el dominio de tu empresa si tienes email corporativo."
+                    isDarkMode={isDarkMode}
+                  />
+                </label>
+                <input
+                  type="text"
+                  value={emailBase}
+                  onChange={(e) => setEmailBase(e.target.value)}
+                  placeholder="ej: gmail.com"
+                  required
+                  className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-300 ${
+                    isDarkMode
+                      ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                  }`}
+                />
+              </div>
             </div>
 
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontWeight: '600', marginBottom: '0.5rem', color: '#333' }}>
-                Dominio de Email *
-              </label>
-              <input
-                type="text"
-                value={emailDomain}
-                onChange={(e) => setEmailDomain(e.target.value)}
-                placeholder="ej: arendeltech"
-                required
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  border: '2px solid #e0e0e0',
-                  borderRadius: '0.5rem',
-                  fontSize: '1rem',
-                }}
-              />
-            </div>
-
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ display: 'block', fontWeight: '600', marginBottom: '0.5rem', color: '#333' }}>
-                Base de Email *
-              </label>
-              <input
-                type="text"
-                value={emailBase}
-                onChange={(e) => setEmailBase(e.target.value)}
-                placeholder="ej: gmail.com"
-                required
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  border: '2px solid #e0e0e0',
-                  borderRadius: '0.5rem',
-                  fontSize: '1rem',
-                }}
-              />
-            </div>
-
-            <div style={{ marginBottom: '2rem' }}>
-              <label style={{ display: 'block', fontWeight: '600', marginBottom: '0.5rem', color: '#333' }}>
+            <div>
+              <label className={`block text-sm font-semibold mb-2 transition-colors duration-300 flex items-center ${
+                isDarkMode ? 'text-gray-300' : 'text-gray-700'
+              }`}>
                 Prefijo de Nombres de Riders *
+                <Tooltip
+                  text="Nombre o abreviatura de tu empresa que se usará para identificar a tus riders en el sistema. Por ejemplo, si pones 'MiEmpresa', los riders aparecerán como 'MiEmpresa Rider 1', 'MiEmpresa Rider 2', etc."
+                  isDarkMode={isDarkMode}
+                />
               </label>
               <input
                 type="text"
                 value={nameBase}
                 onChange={(e) => setNameBase(e.target.value)}
-                placeholder="ej: Arendel"
+                placeholder="ej: MiEmpresa"
                 required
-                style={{
-                  width: '100%',
-                  padding: '0.75rem',
-                  border: '2px solid #e0e0e0',
-                  borderRadius: '0.5rem',
-                  fontSize: '1rem',
-                }}
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-300 ${
+                  isDarkMode
+                    ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                    : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                }`}
               />
             </div>
 
             <button
               type="submit"
               disabled={loading || !pemFile}
-              style={{
-                width: '100%',
-                padding: '1rem',
-                backgroundColor: loading || !pemFile ? '#ccc' : '#667eea',
-                color: 'white',
-                border: 'none',
-                borderRadius: '0.5rem',
-                fontSize: '1.125rem',
-                fontWeight: '600',
-                cursor: loading || !pemFile ? 'not-allowed' : 'pointer',
-              }}
+              className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white rounded-lg font-semibold text-lg transition-all duration-200 flex items-center justify-center gap-2"
             >
-              {loading ? 'Validando...' : 'Validar Credenciales →'}
+              {loading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Validando...
+                </>
+              ) : (
+                <>
+                  Validar Credenciales
+                  <ArrowRight className="w-5 h-5" />
+                </>
+              )}
             </button>
           </form>
         )}
 
         {/* Step 2: Ciudades */}
         {step === 2 && validationResult && (
-          <form onSubmit={handleConfigure}>
-            <div style={{
-              backgroundColor: '#f0f7ff',
-              padding: '1rem',
-              borderRadius: '0.5rem',
-              marginBottom: '1.5rem',
-            }}>
-              <p style={{ color: '#333', fontWeight: '600', marginBottom: '0.5rem' }}>
-                ✓ Credenciales válidas
-              </p>
-              <p style={{ color: '#666', fontSize: '0.875rem' }}>
-                Company ID: {validationResult.companyId}
-              </p>
-              <p style={{ color: '#666', fontSize: '0.875rem' }}>
-                {validationResult.totalCities} ciudades disponibles
-              </p>
+          <form onSubmit={handleConfigure} className="space-y-6">
+            {/* Success banner */}
+            <div className={`border rounded-lg p-4 transition-colors duration-300 ${
+              isDarkMode
+                ? 'bg-green-900/30 border-green-700'
+                : 'bg-green-50 border-green-200'
+            }`}>
+              <div className="flex items-start gap-3">
+                <Check className={`w-5 h-5 flex-shrink-0 mt-0.5 ${isDarkMode ? 'text-green-400' : 'text-green-600'}`} />
+                <div>
+                  <p className={`font-semibold mb-1 ${isDarkMode ? 'text-green-400' : 'text-green-800'}`}>
+                    Credenciales válidas
+                  </p>
+                  <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                    Company ID: {validationResult.companyId} • {validationResult.totalCities} ciudades disponibles
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <h3 style={{ fontWeight: '600', marginBottom: '1rem', color: '#333' }}>
-              Selecciona las ciudades a monitorear:
-            </h3>
+            {/* Search and filter bar */}
+            <div className="space-y-4">
+              {/* Search input */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Buscar ciudad..."
+                  className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-300 ${
+                    isDarkMode
+                      ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
+                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+                  }`}
+                />
+              </div>
 
-            <div style={{
-              maxHeight: '300px',
-              overflowY: 'auto',
-              border: '2px solid #e0e0e0',
-              borderRadius: '0.5rem',
-              padding: '1rem',
-              marginBottom: '2rem',
-            }}>
-              {validationResult.cities.map(city => (
-                <label
-                  key={city.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    padding: '0.75rem',
-                    cursor: 'pointer',
-                    borderRadius: '0.25rem',
-                    marginBottom: '0.5rem',
-                    backgroundColor: selectedCities.includes(city.id) ? '#f0f7ff' : 'transparent',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedCities.includes(city.id)}
-                    onChange={() => toggleCity(city.id)}
-                    style={{ marginRight: '0.75rem' }}
-                  />
-                  <span style={{ fontWeight: selectedCities.includes(city.id) ? '600' : '400', color: '#333' }}>
-                    {city.name} ({city.country_code})
+              {/* Selection counter */}
+              <div className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+                <span className={`font-semibold ${selectedCities.length >= 10 ? 'text-orange-500' : 'text-blue-600 dark:text-blue-400'}`}>
+                  {selectedCities.length}
+                </span>
+                <span className="mx-1">/</span>
+                <span className="font-semibold">10</span> ciudades seleccionadas
+                {selectedCities.length >= 10 && (
+                  <span className={`ml-2 text-xs ${isDarkMode ? 'text-orange-400' : 'text-orange-600'}`}>
+                    (Límite alcanzado)
                   </span>
-                </label>
-              ))}
+                )}
+              </div>
+
+              {/* Mensaje informativo sobre el límite */}
+              {selectedCities.length >= 10 && (
+                <div className={`p-3 rounded-lg text-xs flex items-start gap-2 ${
+                  isDarkMode ? 'bg-orange-900/30 border border-orange-700/50 text-orange-300' : 'bg-orange-50 border border-orange-200 text-orange-700'
+                }`}>
+                  <svg className="w-4 h-4 flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                  <span>Has alcanzado el límite de 10 ciudades. Si necesitas monitorear más ciudades, contacta con soporte.</span>
+                </div>
+              )}
             </div>
 
-            <div style={{ display: 'flex', gap: '1rem' }}>
+            {/* Cities list */}
+            <div className={`max-h-96 overflow-y-auto rounded-lg border transition-colors duration-300 ${
+              isDarkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-300 bg-gray-50'
+            }`} style={{
+              scrollbarWidth: 'thin',
+              scrollbarColor: isDarkMode ? 'rgb(59, 130, 246) rgb(31, 41, 55)' : 'rgb(59, 130, 246) rgb(243, 244, 246)'
+            }}>
+              {filteredCities.length === 0 ? (
+                <div className="p-8 text-center">
+                  <Globe className={`w-12 h-12 mx-auto mb-3 ${isDarkMode ? 'text-gray-600' : 'text-gray-400'}`} />
+                  <p className={isDarkMode ? 'text-gray-400' : 'text-gray-600'}>No se encontraron ciudades</p>
+                </div>
+              ) : (
+                <div className="p-2 space-y-1">
+                  {filteredCities.map(city => (
+                    <label
+                      key={city.id}
+                      className={`flex items-center gap-3 px-3 py-3 rounded-lg cursor-pointer transition-all duration-200 border ${
+                        selectedCities.includes(city.id)
+                          ? (isDarkMode ? 'bg-blue-900/30 border-blue-700' : 'bg-blue-50 border-blue-200')
+                          : (isDarkMode ? 'hover:bg-gray-800 border-transparent' : 'hover:bg-gray-100 border-transparent')
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedCities.includes(city.id)}
+                        onChange={() => toggleCity(city.id)}
+                        className="w-5 h-5 rounded border-gray-600 text-blue-600 focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                      />
+                      <div className="flex-1">
+                        <p className={`font-medium ${
+                          selectedCities.includes(city.id)
+                            ? (isDarkMode ? 'text-white' : 'text-gray-900')
+                            : (isDarkMode ? 'text-gray-300' : 'text-gray-700')
+                        }`}>
+                          {city.name}
+                        </p>
+                        <p className={`text-xs ${isDarkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                          ID: {city.id} • {city.code || 'N/A'}
+                        </p>
+                      </div>
+                      {selectedCities.includes(city.id) && (
+                        <Check className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                      )}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Action buttons */}
+            <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                style={{
-                  flex: 1,
-                  padding: '1rem',
-                  backgroundColor: '#e0e0e0',
-                  color: '#333',
-                  border: 'none',
-                  borderRadius: '0.5rem',
-                  fontSize: '1rem',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                }}
+                className={`flex-1 py-4 rounded-lg font-semibold transition-all duration-200 flex items-center justify-center gap-2 ${
+                  isDarkMode
+                    ? 'bg-gray-700 text-white hover:bg-gray-600'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
               >
-                ← Atrás
+                <ArrowLeft className="w-5 h-5" />
+                Atrás
               </button>
               <button
                 type="submit"
                 disabled={loading || selectedCities.length === 0}
-                style={{
-                  flex: 2,
-                  padding: '1rem',
-                  backgroundColor: loading || selectedCities.length === 0 ? '#ccc' : '#667eea',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '0.5rem',
-                  fontSize: '1rem',
-                  fontWeight: '600',
-                  cursor: loading || selectedCities.length === 0 ? 'not-allowed' : 'pointer',
-                }}
+                className="flex-[2] py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white rounded-lg font-semibold text-lg transition-all duration-200 flex items-center justify-center gap-2"
               >
-                {loading ? 'Configurando...' : 'Finalizar Configuración ✓'}
+                {loading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    Configurando...
+                  </>
+                ) : (
+                  <>
+                    Finalizar Configuración
+                    <Check className="w-5 h-5" />
+                  </>
+                )}
               </button>
             </div>
           </form>

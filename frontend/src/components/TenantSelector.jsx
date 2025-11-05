@@ -31,14 +31,12 @@ const TenantSelector = () => {
     }
 
     const availableTenants = extractTenantsFromJWT(jwt);
-    console.log('[TenantSelector] Available tenants:', availableTenants);
 
     setTenants(availableTenants);
     setLoading(false);
   };
 
   const handleSelectTenant = (tenant) => {
-    console.log('[TenantSelector] Selected tenant:', tenant);
     const jwt = getJWT();
 
     // Guardar tenantId seleccionado en localStorage
