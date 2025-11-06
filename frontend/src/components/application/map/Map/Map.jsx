@@ -491,10 +491,20 @@ export default function RiderMap() {
         isConnectingRef.current = false;
         setWsStatus("Conectado");
 
-        // ✅ MULTI-TENANT: Cargar todos los polígonos del tenant
+        // ✅ PASO 1: AUTENTICAR CON JWT (CRÍTICO PARA MULTI-TENANT)
+        const token = getJWT();
+        if (token) {
+          ws.send(JSON.stringify({
+            action: "authenticate",
+            token: token
+          }));
+        }
+
+        // ✅ PASO 2: Cargar polígonos
         const allCompanyPolygons = await loadAllPolygons();
         setActivePolygon(allCompanyPolygons);
 
+        // ✅ PASO 3: Suscribirse después de autenticar
         ws.send(JSON.stringify({ action: "subscribe_all" }));
 
         try {
