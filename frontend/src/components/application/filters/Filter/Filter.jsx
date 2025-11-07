@@ -12,6 +12,7 @@ import SlidingMenu from "../../layout/SlidingMenu";
 import RiderCreateModal from "../../riders/RiderCreateModal";
 import Metrics from "../../metrics/Metrics";
 import ImportMetricsModal from "../../metrics/Import";
+import ConfigurationModal from "../../settings/ConfigurationModal/ConfigurationModal";
 import { useRidersFilter } from "../../hooks";
 import { ridersApi } from "../../../../services/api";
 import { getJWT, getTenantId } from "../../../../utils/auth";
@@ -87,6 +88,7 @@ function Filter() {
 
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [showMetricsModal, setShowMetricsModal] = useState(false);
+  const [showConfigModal, setShowConfigModal] = useState(false);
   const [shouldSearchFromMap, setShouldSearchFromMap] = useState(false);
 
   // ✅ Effect para escuchar eventos del mapa
@@ -221,7 +223,7 @@ function Filter() {
         loadInitialData();
         break;
       case "settings":
-        // Aquí puedes abrir un modal de configuración
+        setShowConfigModal(true);
         break;
       case "metrics":
         setShowMetricsModal(true);
@@ -596,6 +598,12 @@ function Filter() {
         isOpen={importModalOpen}
         onClose={() => setImportModalOpen(false)}
         onImportComplete={refresh}
+      />
+
+      {/* Configuration Modal */}
+      <ConfigurationModal
+        isOpen={showConfigModal}
+        onClose={() => setShowConfigModal(false)}
       />
     </div>
   );
