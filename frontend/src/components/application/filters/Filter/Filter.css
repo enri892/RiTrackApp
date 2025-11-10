@@ -236,7 +236,16 @@
     border: 1px solid #2a2a2a;
 }
 
-/* 📜 SCROLLBAR personalizada SOLO para la sección de riders */
+/* 📜 SCROLLBAR en el lado izquierdo para la sección de riders */
+div[style*="overflow: hidden auto"] {
+    direction: rtl; /* Invierte la dirección para mover scrollbar a la izquierda */
+}
+
+/* Restaurar la dirección del contenido dentro */
+div[style*="overflow: hidden auto"] > * {
+    direction: ltr;
+}
+
 div[style*="overflow: hidden auto"]::-webkit-scrollbar {
     width: 8px;
 }
@@ -325,5 +334,21 @@ div[style*="borderBottom: '1px solid #e9ecef'"] {
 /* Shadow del search bar */
 div[style*="boxShadow: '0 2px 4px rgba(0,0,0,0.05)'"] {
     box-shadow: 0 2px 4px rgba(0,0,0,0.3) !important;
+}
+
+/* ========================================
+   OCULTAR HEADER DE RITRACK EN RESPONSIVE
+   ======================================== */
+
+/* Selector para el header de RiTrack en el Filter */
+.ritrack-filter-header {
+    display: block;
+}
+
+/* En pantallas pequeñas (tablets y móviles), ocultar el header del sidebar */
+@media (max-width: 1683px) {
+    .ritrack-filter-header {
+        display: none !important;
+    }
 }
 

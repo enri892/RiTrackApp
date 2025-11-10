@@ -290,9 +290,12 @@ const useRidersFilter = () => {
 
     try {
       // Calculate total pages needed
-      const estimatedTotal = isFiltered ? totalElements : totalElements;
-      const totalPagesToFetch = Math.ceil(estimatedTotal / 100); // 100 items per page for export
+      const estimatedTotal = totalElements; // Siempre usar totalElements del estado
 
+      // ⚠️ WORKAROUND: El backend ignora el parámetro size y siempre devuelve 10 items
+      // Usar el pageSize real del backend (10) en lugar del deseado (100)
+      const actualPageSize = pageSize; // pageSize del estado (DEFAULT_PAGE_SIZE = 10)
+      const totalPagesToFetch = Math.ceil(estimatedTotal / actualPageSize);
 
       let allRiders = [];
 
@@ -309,9 +312,42 @@ const useRidersFilter = () => {
           message: `Descargando página ${page + 1} de ${totalPagesToFetch}...`
         }));
 
-        const filters = isFiltered && lastAppliedFilters
-          ? { ...lastAppliedFilters, page, size: 100 }
-          : { page, size: 100 };
+        // ✅ FIX: Construir filtros correctamente con mapeo de campos
+        let filters = { page, size: actualPageSize };
+
+        if (isFiltered && lastAppliedFilters) {
+          // Mapear campos del formulario a campos de la API
+          const fieldMapping = {
+            employeeId: 'riderId',
+            name: 'name',
+            phone: 'phone',
+            email: 'email',
+            status: 'status',
+            cityId: 'cityId',
+            hasActiveDelivery: 'hasActiveDelivery',
+            contractType: 'contractType',
+            riderId: 'riderId' // Si viene directamente de la búsqueda rápida
+          };
+
+          for (const [formField, apiParam] of Object.entries(fieldMapping)) {
+            const value = lastAppliedFilters[formField];
+
+            if (value !== undefined && value !== null && value.toString().trim() !== '') {
+              // Handle boolean fields
+              if (formField === 'hasActiveDelivery') {
+                filters[apiParam] = value === 'true' || value === true;
+              }
+              // Handle numeric fields
+              else if (formField === 'employeeId' || formField === 'cityId' || formField === 'riderId') {
+                filters[apiParam] = parseInt(value);
+              }
+              // Handle string fields
+              else {
+                filters[apiParam] = value.toString().trim();
+              }
+            }
+          }
+        }
 
         const data = await ridersApi.search(filters);
 
@@ -320,7 +356,7 @@ const useRidersFilter = () => {
         }
 
         // If we got fewer items than expected, we've reached the end
-        if (!data.content || data.content.length < 100) {
+        if (!data.content || data.content.length < actualPageSize) {
           break;
         }
       }

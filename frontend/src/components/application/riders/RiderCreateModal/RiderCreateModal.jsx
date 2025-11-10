@@ -1,22 +1,32 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './RiderCreateModal.css';
 import SuccessModal from '../../success/SuccessModal';
-import { getCities, getApiConfig, getStartingPointIds } from '../../../../config/companies';
 import { VEHICLE_TYPES, VALIDATION_RULES, getAllRelatedCityIds } from '../../../../utils/constants';
-function RiderCreateModal({ isOpen, onClose, company }) {
+import { ridersApi } from '../../../../services/api';
+import { getTenantSettings } from '../../../../services/tenantService';
+import { ALL_GLOVO_CITIES_RAW } from '../../../../utils/glovoCities';
+
+function RiderCreateModal({ isOpen, onClose }) {
     const [loading, setLoading] = useState(false);
+    const [loadingSettings, setLoadingSettings] = useState(true);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [activeTab, setActiveTab] = useState('basic');
     const [successModalData, setSuccessModalData] = useState(null);
     const [showSuccessModal, setShowSuccessModal] = useState(false);
+
+    // Estados para configuración dinámica del tenant
+    const [tenantSettings, setTenantSettings] = useState(null);
+    const [availableCities, setAvailableCities] = useState([]);
+    const [allStartingPoints, setAllStartingPoints] = useState([]);
     // Estado completo del formulario
     const [formData, setFormData] = useState({
         // Datos básicos - nombre ahora es opcional
         name: '',
         email: '',
         password: '',
+        phone: '',
         // Datos opcionales
         bankData: '',
         cityId: '',
@@ -52,10 +62,52 @@ function RiderCreateModal({ isOpen, onClose, company }) {
             religion: '0'
         }
     });
-    const allStartingPoints = getStartingPointIds(company);
-    const cities = getCities(company);
-    const vehicleTypes = VEHICLE_TYPES;
-    const urls = getApiConfig(company);
+
+    // Cargar configuración del tenant dinámicamente
+    useEffect(() => {
+        const loadTenantConfiguration = async () => {
+            if (!isOpen) return;
+
+            setLoadingSettings(true);
+            setError('');
+
+            try {
+                // Obtener configuración del tenant desde el backend
+                const settings = await getTenantSettings();
+                setTenantSettings(settings);
+
+                // Filtrar ciudades disponibles basándose en las ciudades activas del tenant
+                const cities = settings.activeCityIds
+                    .map(cityId => ALL_GLOVO_CITIES_RAW[cityId])
+                    .filter(Boolean);
+                setAvailableCities(cities);
+
+                // Obtener starting points de todas las ciudades activas
+                // Nota: Los starting points se obtendrán dinámicamente desde Glovo API
+                // Por ahora usamos una lista vacía hasta implementar el endpoint
+                setAllStartingPoints([]);
+
+                // Pre-llenar el contract ID si está disponible
+                if (settings.contractId) {
+                    setFormData(prev => ({
+                        ...prev,
+                        contract: {
+                            ...prev.contract,
+                            contractId: settings.contractId
+                        }
+                    }));
+                }
+
+            } catch (err) {
+                console.error('Error loading tenant settings:', err);
+                setError('Error al cargar la configuración del tenant. Por favor, intente nuevamente.');
+            } finally {
+                setLoadingSettings(false);
+            }
+        };
+
+        loadTenantConfiguration();
+    }, [isOpen]);
 
 // Manejar cambios en el formulario
 const handleChange = (field, value) => {
@@ -165,113 +217,83 @@ const handleChange = (field, value) => {
             if (!VALIDATION_RULES.password.regex.test(formData.password)) {
                 throw new Error(VALIDATION_RULES.password.message);
             }
-            // Validación del teléfono
-            const OperationalPhoneToValidate = formData.fields.operational_phone_number.startsWith('+') ? formData.fields.operational_phone_number : `+34${formData.phone.operational_phone_number}`;
-            if (!/^\+?[0-9]{9,15}$/.test(OperationalPhoneToValidate)) {
-                throw new Error('El teléfono debe tener entre 9 y 15 dígitos');
+
+            // Validación del teléfono principal si se proporciona
+            if (formData.phone && formData.phone.trim()) {
+                const phoneToValidate = formData.phone.startsWith('+') ? formData.phone : `+34${formData.phone}`;
+                if (!/^\+?[0-9]{9,15}$/.test(phoneToValidate)) {
+                    throw new Error('El teléfono principal debe tener entre 9 y 15 dígitos');
+                }
             }
 
-            // Reemplaza tu sección de construcción del payload con esto:
+            // Validación del teléfono operativo si se proporciona
+            if (formData.fields.operational_phone_number && formData.fields.operational_phone_number.trim()) {
+                const operationalPhoneToValidate = formData.fields.operational_phone_number.startsWith('+')
+                    ? formData.fields.operational_phone_number
+                    : `+34${formData.fields.operational_phone_number}`;
+                if (!/^\+?[0-9]{9,15}$/.test(operationalPhoneToValidate)) {
+                    throw new Error('El teléfono operativo debe tener entre 9 y 15 dígitos');
+                }
+            }
 
-            // Construir el payload
+            // Construir el payload según el formato esperado por RiderCreateDto
             const payload = {
-                // Campos básicos - nombre y email ahora son opcionales
+                // Campos básicos - nombre y email ahora son opcionales (se generan automáticamente)
                 ...(formData.name.trim() && { name: formData.name.trim() }),
                 ...(formData.email.trim() && { email: formData.email.trim() }),
                 password: formData.password,
-                // Campos opcionales
-                ...(formData.bankData && { bankData: formData.bankData }),
-                cityId: parseInt(formData.cityId) || parseInt(formData.contract.cityId) || 902,
 
-                // Contrato - con spread condicional para contractId
+                // Teléfono principal (phone_number en el backend)
+                ...(formData.phone && formData.phone.trim() && {
+                    phone: formData.phone.startsWith('+') ? formData.phone : `+34${formData.phone}`
+                }),
+
+                // Campos opcionales
+                ...(formData.bankData && formData.bankData.trim() && { bankData: formData.bankData }),
+                ...(formData.cityId && { cityId: parseInt(formData.cityId) }),
+
+                // Contrato (requerido)
                 contract: {
+                    // contractId opcional - se usará el default del backend si no se proporciona
                     ...(formData.contract.contractId && {
                         contractId: parseInt(formData.contract.contractId)
                     }),
+                    // startAt se genera automáticamente en el backend
                     jobTitle: formData.contract.jobTitle || "RIDER",
-                    cityId: parseInt(formData.contract.cityId) || 902,
-                    vehicleType: formData.contract.vehicleType || "MOTORBIKE",
-                    timeZone: formData.contract.timeZone || "Europe/Madrid"
+                    cityId: parseInt(formData.contract.cityId),
+                    ...(formData.contract.vehicleType && formData.contract.vehicleType.trim() && {
+                        vehicleType: formData.contract.vehicleType
+                    }),
+                    ...(formData.contract.timeZone && {
+                        timeZone: formData.contract.timeZone
+                    })
                 },
 
-                // Arrays
-                vehicleTypeIds: formData.vehicleTypeIds.length > 0
-                    ? formData.vehicleTypeIds
-                    : [5, 1, 3, 2],
-
+                // Arrays opcionales
+                ...(formData.vehicleTypeIds.length > 0 && {
+                    vehicleTypeIds: formData.vehicleTypeIds
+                }),
                 ...(formData.startingPointIds.length > 0 && {
                     startingPointIds: formData.startingPointIds
                 }),
-                // Fields - también con spread condicional
-                fields: {
-                    material_received: formData.fields.material_received || "FALSE",
-                    hasbox: formData.fields.hasbox || "FALSE",
-                    mcc: formData.fields.mcc || "FALSE",
-                    irpf: formData.fields.irpf || "0",
-                    religion: formData.fields.religion || "0",
-                    operational_phone_number: formData.fields.operational_phone_number,
-                    ...(formData.fields.glovo_id && { glovo_id: formData.fields.glovo_id }),
-                    ...(formData.fields.dni && { dni: formData.fields.dni }),
-                    ...(formData.fields.birth_date && { birth_date: formData.fields.birth_date }),
-                    ...(formData.fields.social_security_number && { social_security_number: formData.fields.social_security_number }),
-                    ...(formData.fields.iban || formData.bankData ? {
-                        iban: formData.fields.iban || formData.bankData
-                    } : {})
-                }
+
+                // Fields personalizados como objeto plano (el backend los procesa)
+                ...(Object.keys(formData.fields).some(key => formData.fields[key]) && {
+                    fields: Object.entries(formData.fields)
+                        .filter(([_, value]) => value && value.trim && value.trim() !== '')
+                        .reduce((acc, [key, value]) => {
+                            acc[key] = value;
+                            return acc;
+                        }, {})
+                })
             };
 
-            const response = await fetch(`${urls.base}/riders/create`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            });
+            // Usar el servicio de API en lugar de fetch directo
+            const response = await ridersApi.create(payload);
 
-            const data = await response.json();
-
-            if (!response.ok) {
-                let errorMessage = 'Error al crear rider';
-
-                // Revisar si hay errores de validación específicos
-                if (data.validation_errors) {
-                    const validationMessages = Object.entries(data.validation_errors)
-                        .map(([field, message]) => {
-                            // Traducir nombres de campos al español
-                            const fieldNames = {
-                                'password': 'Contraseña',
-                                'phone': 'Teléfono',
-                                'email': 'Email',
-                                'name': 'Nombre',
-                                'bankData': 'Datos bancarios'
-                            };
-                            const fieldName = fieldNames[field] || field;
-                            return `${fieldName}: ${message}`;
-                        })
-                        .join(', ');
-                    errorMessage = validationMessages;
-                }
-                // Parsear diferentes tipos de errores del backend
-                else if (data.details) {
-                    // Errores específicos de la API de Glovo
-                    if (data.details.includes('Weak password')) {
-                        errorMessage = 'Contraseña débil: debe tener al menos 10 caracteres con mayúscula, minúscula, número y símbolo especial';
-                    } else if (data.details.includes('First and last name required')) {
-                        errorMessage = 'El nombre debe incluir nombre y apellido';
-                    } else if (formData.email && data.details.includes('email or phone number may already be in use')) {
-                        errorMessage = 'El email o teléfono ya está en uso. Verifique los datos o deje el email vacío para generar uno automático';
-                    } else if (formData.email && data.details.includes('email') && data.details.includes('already be in use')) {
-                        errorMessage = 'El email ' + formData.email + ' ya está en uso. Déjelo vacío para generar uno automático o use otro email';
-                    } else if (data.details.includes('phone') && data.details.includes('already be in use')) {
-                        errorMessage = 'El teléfono ' + formData.phone + ' ya está en uso por otro rider';
-                    }
-                } else if (data.message && data.message !== 'Por favor revise los datos e intente nuevamente') {
-                    errorMessage = data.message;
-                }
-
-                throw new Error(errorMessage);
-            }
+            // El servicio de API ya maneja errores y lanza excepciones
+            // Si llegamos aquí, el rider fue creado exitosamente
+            const data = response.data || response;
 
             setSuccess(true);
 
@@ -314,6 +336,7 @@ const handleChange = (field, value) => {
             name: '',
             email: '',
             password: '',
+            phone: '',
             bankData: '',
             cityId: '',
             contract: {
@@ -326,10 +349,20 @@ const handleChange = (field, value) => {
             vehicleTypeIds: [],
             startingPointIds: [],
             fields: {
+                glovo_id: '',
+                dni: '',
                 birth_date: '',
+                address_city: '',
+                address_postcode: '',
+                address_street: '',
                 operational_phone_number: '',
                 iban: '',
                 social_security_number: '',
+                hasbox: 'FALSE',
+                material_received: 'FALSE',
+                mcc: 'FALSE',
+                irpf: '0',
+                religion: '0'
             }
         });
         setError('');
@@ -400,32 +433,24 @@ const handleChange = (field, value) => {
                             <h3>Información Básica</h3>
                             <div className="form-grid">
                                 <div className="form-group">
-                                    <label>Nombre Completo *<span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
+                                    <label>Nombre Completo <span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
                                     <input
-                                        disabled
                                         type="text"
                                         value={formData.name}
                                         onChange={(e) => handleChange('name', e.target.value)}
                                         placeholder="Dejar vacío para generar automáticamente"
-                                        style={{
-                                            opacity: 0.5,
-                                        }}
                                     />
-                                    <small>Se generará como "Arendel [número]" si no se especifica. Si proporciona nombre, debe incluir apellidos.</small>
+                                    <small>Se generará automáticamente si no se especifica. Si proporciona nombre, debe incluir apellidos.</small>
                                 </div>
                                 <div className="form-group">
-                                    <label>Email *<span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
+                                    <label>Email <span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
                                     <input
-                                        disabled
                                         type="email"
                                         value={formData.email}
                                         onChange={(e) => handleChange('email', e.target.value)}
                                         placeholder="Dejar vacío para generar automáticamente"
-                                        style={{
-                                            opacity: 0.5,
-                                        }}
                                     />
-                                    <small>Se generará como arendeltech+[número]@gmail.com si no se especifica</small>
+                                    <small>Se generará automáticamente si no se especifica</small>
                                 </div>
                                 <div className="form-group">
                                     <label>Contraseña *</label>
@@ -458,14 +483,24 @@ const handleChange = (field, value) => {
                                     <small>Debe incluir: mayúscula, minúscula, número y símbolo especial</small>
                                 </div>
                                 <div className="form-group">
-                                    <label>Teléfono Operativo *</label>
+                                    <label>Teléfono Principal <span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
+                                    <input
+                                        type="tel"
+                                        value={formData.phone}
+                                        onChange={(e) => handleChange('phone', e.target.value)}
+                                        placeholder="+34612345678"
+                                    />
+                                    <small>9-15 dígitos (se añadirá +34 si no incluye prefijo)</small>
+                                </div>
+                                <div className="form-group">
+                                    <label>Teléfono Operativo <span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
                                     <input
                                         type="tel"
                                         value={formData.fields.operational_phone_number}
                                         onChange={(e) => handleChange('fields.operational_phone_number', e.target.value)}
                                         placeholder="+34612345678"
                                     />
-                                    <small>Por defecto igual al principal</small>
+                                    <small>Por defecto igual al principal si no se especifica</small>
                                 </div>
                                 <div className="form-group">
                                     <label>IBAN / Datos Bancarios</label>
@@ -492,25 +527,33 @@ const handleChange = (field, value) => {
                     value={formData.contract.cityId}
                     onChange={(e) => handleChange('contract.cityId', e.target.value)}
                     required
+                    disabled={loadingSettings}
                 >
-                    <option value="">Seleccionar ciudad...</option>
-                    {cities.map(city => (
+                    <option value="">
+                        {loadingSettings ? 'Cargando ciudades...' : 'Seleccionar ciudad...'}
+                    </option>
+                    {availableCities.map(city => (
                         <option key={city.id} value={city.id}>
                             {city.name} (ID: {city.id})
                         </option>
                     ))}
                 </select>
+                {!loadingSettings && availableCities.length === 0 && (
+                    <small style={{ color: '#ff6b6b' }}>
+                        No hay ciudades configuradas para este tenant. Configure las ciudades en ajustes.
+                    </small>
+                )}
             </div>
             
             <div className="form-group">
-                <label>ID del Contrato</label>
+                <label>ID del Contrato <span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
                 <input
-                    disabled
                     type="number"
                     value={formData.contract.contractId}
                     onChange={(e) => handleChange('contract.contractId', e.target.value)}
-                    placeholder={company === 'arendel' ? "344 (por defecto)" : "378 (por defecto)"}
+                    placeholder={tenantSettings?.contractId ? `${tenantSettings.contractId} (por defecto)` : "Automático"}
                 />
+                <small>Se usará el valor por defecto del tenant si no se especifica</small>
             </div>
             
             <div className="form-group">
@@ -576,14 +619,15 @@ const handleChange = (field, value) => {
                                 display: 'flex',
                                 alignItems: 'center',
                                 padding: '8px 12px',
-                                backgroundColor: formData.startingPointIds.includes(sp.id) 
+                                backgroundColor: formData.startingPointIds.includes(sp.id)
                                     ? '#262626' : '#0f0f0f',
                                 borderRadius: '4px',
                                 border: formData.startingPointIds.includes(sp.id)
                                     ? '1px solid #555555' : '1px solid #333333',
-                                color: formData.startingPointIds.includes(sp.id) 
+                                color: formData.startingPointIds.includes(sp.id)
                                     ? '#ffffff' : '#cccccc',
-                                height: 'fit-content'
+                                height: 'fit-content',
+                                cursor: 'pointer'
                             }}
                             onMouseEnter={(e) => {
                                 if (!formData.startingPointIds.includes(sp.id)) {
@@ -597,7 +641,6 @@ const handleChange = (field, value) => {
                             }}
                         >
                             <input
-                                disabled
                                 type="checkbox"
                                 value={sp.id}
                                 checked={formData.startingPointIds.includes(sp.id)}
@@ -613,7 +656,8 @@ const handleChange = (field, value) => {
                                     marginRight: '8px',
                                     width: '16px',
                                     height: '16px',
-                                    accentColor: '#666666'
+                                    accentColor: '#666666',
+                                    cursor: 'pointer'
                                 }}
                             />
                             <span style={{
@@ -677,18 +721,6 @@ const handleChange = (field, value) => {
                                         onChange={(e) => handleChange('fields.iban', e.target.value)}
                                         placeholder="ES1234567890123456789012"
                                     />
-                                </div>
-                                <div className="form-group">
-                                    <label>Teléfono <span style={{ color: '#ff4444' }}>*</span></label>
-                                    <input
-                                        disabled
-                                        type="tel"
-                                        value={formData.phone}
-                                        onChange={(e) => handleChange('phone', e.target.value)}
-                                        placeholder="+34678123456"
-                                        required
-                                    />
-                                    <small>9-15 dígitos (se añadirá +34 si no incluye prefijo)</small>
                                 </div>
                             </div>
                         </div>

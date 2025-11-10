@@ -93,16 +93,17 @@ const ProtectedRoute = ({ children }) => {
         height: '100vh',
         flexDirection: 'column',
         gap: '1rem',
+        background: 'linear-gradient(145deg, #1a1a1a 0%, #0f0f0f 100%)',
       }}>
         <div style={{
           width: '50px',
           height: '50px',
-          border: '4px solid #f3f3f3',
-          borderTop: '4px solid #3498db',
+          border: '4px solid #2a2a2a',
+          borderTop: '4px solid #3b82f6',
           borderRadius: '50%',
           animation: 'spin 1s linear infinite',
         }} />
-        <p style={{ color: '#666' }}>Verificando acceso...</p>
+        <p style={{ color: '#888', fontSize: '14px', fontWeight: '500' }}>Verificando acceso...</p>
         <style>{`
           @keyframes spin {
             0% { transform: rotate(0deg); }

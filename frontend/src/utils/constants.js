@@ -67,31 +67,41 @@ export const CONTRACT_TYPES = {
   PART_TIME: { value: 'PART_TIME', label: 'Tiempo Parcial' }
 };
 
-// Mapeo entre Zone IDs (de Glovo) y City IDs (de nuestro sistema)
-// Glovo usa diferentes IDs para contracts (city_id) y zones (zone.id)
+/**
+ * ⚠️ LEGACY MAPPING - EN PROCESO DE DEPRECACIÓN ⚠️
+ *
+ * Mapeo entre Zone IDs (de Glovo API) y City IDs (del sistema)
+ * Glovo usa diferentes IDs para contracts (city_id) y zones (zone.id)
+ *
+ * MULTI-TENANT: Este mapeo se mantiene para compatibilidad con datos legacy,
+ * pero NO debe usarse para lógica hardcodeada de empresas específicas.
+ *
+ * Las ciudades ahora se obtienen dinámicamente desde el backend por tenant.
+ */
 export const ZONE_TO_CITY_MAPPING = {
-  // Arendel
+  // Madrid y alrededores
   402: 902,   // Madrid Capital
   382: 882,   // Getafe-Leganés
   512: 1014,  // Rivas-Arganda
   506: 1006,  // Toledo
-  234: 734,   // Brunete (Villanueva-Brunete)
+  234: 734,   // Brunete
+  240: 734,   // Brunete (zone ID alternativo)
+
+  // Canarias
   239: 739,   // Vecindario
-  236: 736,   // Tenerife (si existe)
+  236: 736,   // Tenerife
   492: 992,   // Maspalomas
   494: 994,   // Puerto Rico-Mogán
   249: 749,   // Telde
   526: 1026,  // Arucas
 
-  // Entregalia
+  // Cataluña y Baleares
   304: 804,   // Barcelona
   478: 978,   // Inca
   248: 748,   // Ibiza
-
-  // La Palma
   414: 914,   // Palma
 
-  // Mapeo inverso también (por si acaso)
+  // Mapeo directo (city_id -> city_id)
   902: 902,
   882: 882,
   1014: 1014,
@@ -107,10 +117,6 @@ export const ZONE_TO_CITY_MAPPING = {
   978: 978,
   748: 748,
   914: 914,
-
-  // Zone IDs también pueden mapear directamente
-  240: 734,   // Bru -> Brunete
-  414: 914,   // Palma -> Palma (zone ID -> city ID)
 };
 
 /**

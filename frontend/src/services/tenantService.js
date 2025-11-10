@@ -10,7 +10,9 @@ import { tenantApi } from './api';
  * @returns {Promise<Object>} Tenant configuration
  */
 export const getTenantConfig = async () => {
-  return await tenantApi.getOnboardingStatus();
+  // ⚡ IMPORTANTE: Usar getSettings() que devuelve activeCityIds
+  // getOnboardingStatus() NO devuelve activeCityIds
+  return await tenantApi.getSettings();
 };
 
 /**
@@ -30,13 +32,16 @@ export const getActiveCityIds = async () => {
     if (stored) {
       try {
         const cityIds = JSON.parse(stored);
-        return cityIds;
+        // ⚡ IMPORTANTE: Solo usar cache si tiene ciudades, sino ir al backend
+        if (cityIds && Array.isArray(cityIds) && cityIds.length > 0) {
+          return cityIds;
+        }
       } catch (e) {
         console.error('[TenantService] Error parsing stored active cities:', e);
       }
     }
 
-    // 2. Fetch from backend if not cached
+    // 2. Fetch from backend if not cached or cache is empty
     try {
       const config = await getTenantConfig();
 
@@ -46,6 +51,7 @@ export const getActiveCityIds = async () => {
         return config.activeCityIds;
       }
     } catch (backendError) {
+      console.error('[TenantService] Error fetching cities from backend:', backendError);
     }
 
     // 3. Return empty array if nothing found
@@ -130,6 +136,40 @@ export const updateTenantConfig = async (config) => {
 };
 
 /**
+ * Get tenant settings (NEW - uses REST pattern)
+ * @returns {Promise<Object>} Current tenant settings
+ */
+export const getTenantSettings = async () => {
+  return await tenantApi.getSettings();
+};
+
+/**
+ * Update tenant settings partially (NEW - uses REST pattern)
+ * Only updates the fields provided in the settings object
+ * @param {Object} settings - Partial settings to update
+ * @param {Array<number>} settings.activeCityIds - Active city IDs (optional)
+ * @param {string} settings.emailDomain - Email domain (optional)
+ * @param {string} settings.emailBase - Email base (optional)
+ * @param {string} settings.nameBase - Name base (optional)
+ * @param {Array<number>} settings.defaultVehicleTypeIds - Default vehicle type IDs (optional)
+ * @param {number} settings.companyId - Company ID (optional)
+ * @param {number} settings.contractId - Contract ID (optional)
+ * @param {string} settings.roosterBaseUrl - Rooster base URL (optional)
+ * @param {string} settings.liveBaseUrl - Live base URL (optional)
+ * @returns {Promise<Object>}
+ */
+export const updateTenantSettings = async (settings) => {
+  const result = await tenantApi.updateSettings(settings);
+
+  // Update cached cities if provided
+  if (settings.activeCityIds && Array.isArray(settings.activeCityIds)) {
+    cacheActiveCities(settings.activeCityIds);
+  }
+
+  return result;
+};
+
+/**
  * Validate Glovo credentials
  * @param {Object} credentials - Credentials to validate
  * @param {string} credentials.clientId - Glovo client ID
@@ -155,5 +195,7 @@ export default {
   clearActiveCitiesCache,
   configureTenant,
   updateTenantConfig,
-  validateGlovoCredentials
+  validateGlovoCredentials,
+  getTenantSettings,
+  updateTenantSettings
 };

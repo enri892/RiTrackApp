@@ -14,7 +14,7 @@ import Metrics from "../../metrics/Metrics";
 import ImportMetricsModal from "../../metrics/Import";
 import ConfigurationModal from "../../settings/ConfigurationModal/ConfigurationModal";
 import { useRidersFilter } from "../../hooks";
-import { ridersApi } from "../../../../services/api";
+import { ridersApi, API_URL } from "../../../../services/api";
 import { getJWT, getTenantId } from "../../../../utils/auth";
 import { extractTenantsFromJWT } from "../../../../utils/tenantUtils";
 import { getActiveCityIds } from "../../../../services/tenantService";
@@ -314,9 +314,10 @@ function Filter() {
       }}
     >
       {/* ✅ HEADER: RiTrack + Nombre de la Empresa */}
-      <div style={{
+      <div className="ritrack-filter-header" style={{
         flexShrink: 0,
-        padding: "16px 20px",
+        height: "60px",
+        padding: "0 20px",
         backgroundColor: "#667eea",
         display: "flex",
         alignItems: "center",
@@ -325,7 +326,7 @@ function Filter() {
         zIndex: 11,
       }}>
         <div style={{
-          fontSize: "1.5rem",
+          fontSize: "1.3rem",
           fontWeight: "bold",
           color: "white",
         }}>
@@ -333,10 +334,10 @@ function Filter() {
         </div>
         {currentTenant && (
           <div style={{
-            padding: "0.4rem 0.8rem",
+            padding: "0.3rem 0.7rem",
             backgroundColor: "rgba(255, 255, 255, 0.25)",
             borderRadius: "0.375rem",
-            fontSize: "0.875rem",
+            fontSize: "0.8rem",
             fontWeight: "600",
             color: "white",
             textTransform: "uppercase",
@@ -591,6 +592,7 @@ function Filter() {
       <Metrics
         isOpen={showMetricsModal}
         onClose={() => setShowMetricsModal(false)}
+        apiUrl={API_URL}
       />
 
       {/* Import Metrics Modal */}

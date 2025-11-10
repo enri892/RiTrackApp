@@ -8,8 +8,9 @@ function RidersGrid({ riders, onRiderClick, company }) {
 
     return (
         <div id="gridRidersCard" style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-around',
             gap: '15px',
             marginTop: '10px'
         }}>

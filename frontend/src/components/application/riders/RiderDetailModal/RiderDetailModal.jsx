@@ -117,10 +117,10 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
     fetchRiderDetails();
   };
 
-  // Función para mapear IDs antiguas a nuevas
+  // Función para mapear Zone IDs a City IDs (legacy compatibility)
   const mapCityId = (cityId) => {
-    if (cityId === 240) return 734;  // Brunete: 240 -> 734
-    if (cityId === 414) return 914;  // La Palma: 414 -> 914
+    if (cityId === 240) return 734;  // Zone ID -> City ID (Brunete)
+    if (cityId === 414) return 914;  // Zone ID -> City ID (Palma)
     return cityId;
   };
 

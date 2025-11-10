@@ -1,17 +1,15 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Search, Check, MapPin, Globe, Loader2, Save, RefreshCw } from 'lucide-react';
-import { useDarkMode } from '../../../../context/DarkModeContext';
-import { getJWT, getTenantId } from '../../../../utils/auth';
+import { Search, Check, MapPin, Globe, Loader2, Save, AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { handleApiError } from '../../../../utils/errorHandler';
-import { cacheActiveCities, getActiveCityIds } from '../../../../services/tenantService';
+import { getTenantSettings, updateTenantSettings, cacheActiveCities } from '../../../../services/tenantService';
 import { ALL_GLOVO_CITIES_RAW } from '../../../../utils/glovoCities';
 
 /**
  * CitiesConfiguration - Componente para modificar ciudades activas
- * Reutiliza la misma lógica de OnboardingPage con diseño actualizado
+ * Utiliza el nuevo endpoint REST PATCH /api/v1/tenant/settings
+ * Paleta de colores: Negro mate (#1a1a1a, #0f0f0f) y grises (#333333, #444444, #888888)
  */
 const CitiesConfiguration = ({ onClose }) => {
-  const { isDarkMode } = useDarkMode();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
@@ -20,7 +18,6 @@ const CitiesConfiguration = ({ onClose }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [initialCities, setInitialCities] = useState([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
-  const [currentConfig, setCurrentConfig] = useState(null); // Guardar configuración actual
 
   // Cargar ciudades disponibles y configuración actual
   useEffect(() => {
@@ -32,36 +29,13 @@ const CitiesConfiguration = ({ onClose }) => {
       setLoadingInitial(true);
       setError(null);
 
-      const jwt = getJWT();
-      const tenantId = getTenantId();
+      console.log('📊 [CitiesConfiguration] Loading tenant settings...');
 
-      // Obtener el estado actual de configuración
-      const statusResponse = await fetch('http://localhost:8080/api/v1/tenant/onboarding/status', {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${jwt}`,
-          'X-Tenant-Id': tenantId,
-        },
-      });
-
-      if (!statusResponse.ok) {
-        throw new Error('Error al cargar la configuración actual');
-      }
-
-      const statusData = await statusResponse.json();
-      console.log('📊 [CitiesConfiguration] Status data:', statusData);
-
-      if (!statusData.configured) {
-        setError('El tenant no está configurado. Por favor completa el onboarding primero.');
-        setLoadingInitial(false);
-        return;
-      }
-
-      // Guardar la configuración actual para enviarla al actualizar
-      setCurrentConfig(statusData);
+      // Obtener la configuración actual usando el nuevo endpoint REST
+      const settings = await getTenantSettings();
+      console.log('✅ [CitiesConfiguration] Settings loaded:', settings);
 
       // Obtener ciudades disponibles desde el archivo local
-      // Convertir ALL_GLOVO_CITIES_RAW a un array de objetos
       const citiesArray = Object.values(ALL_GLOVO_CITIES_RAW).map(city => ({
         id: city.id,
         name: city.name,
@@ -71,17 +45,12 @@ const CitiesConfiguration = ({ onClose }) => {
 
       setAvailableCities(citiesArray);
 
-      // Obtener las ciudades activas actuales usando el servicio
-      const activeCityIds = await getActiveCityIds();
-      console.log('✅ [CitiesConfiguration] Active city IDs:', activeCityIds);
+      // Establecer las ciudades activas actuales
+      const activeCityIds = settings.activeCityIds || [];
+      setSelectedCities(activeCityIds);
+      setInitialCities(activeCityIds);
 
-      if (activeCityIds && activeCityIds.length > 0) {
-        setSelectedCities(activeCityIds);
-        setInitialCities(activeCityIds);
-      } else {
-        console.warn('⚠️ [CitiesConfiguration] No active cities found');
-      }
-
+      console.log(`✅ [CitiesConfiguration] Loaded ${activeCityIds.length} active cities`);
       setLoadingInitial(false);
     } catch (err) {
       console.error('[CitiesConfiguration] Error cargando configuración:', err);
@@ -106,62 +75,48 @@ const CitiesConfiguration = ({ onClose }) => {
     });
   };
 
+  const removeCity = (cityId) => {
+    setSelectedCities(prev => prev.filter(id => id !== cityId));
+  };
+
   const handleSave = async () => {
+    if (selectedCities.length === 0) {
+      setError('Debes seleccionar al menos una ciudad');
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setSuccess(null);
 
     try {
-      const jwt = getJWT();
-      const tenantId = getTenantId();
+      console.log('💾 [CitiesConfiguration] Updating cities:', selectedCities);
 
-      const formData = new FormData();
-
-      // El endpoint /update requiere campos obligatorios aunque no cambien
-      // Obtenerlos desde localStorage (guardados durante onboarding)
-      const emailDomain = localStorage.getItem('ritrack_onboarding_emailDomain') || '';
-      const emailBase = localStorage.getItem('ritrack_onboarding_emailBase') || 'gmail.com';
-      const nameBase = localStorage.getItem('ritrack_onboarding_nameBase') || '';
-
-      // Agregar campos obligatorios
-      if (emailDomain) formData.append('emailDomain', emailDomain);
-      if (emailBase) formData.append('emailBase', emailBase);
-      if (nameBase) formData.append('nameBase', nameBase);
-
-      // Agregar las ciudades seleccionadas
-      selectedCities.forEach(cityId => {
-        formData.append('activeCityIds', cityId);
+      // Usar el nuevo endpoint REST PATCH - solo enviamos las ciudades
+      await updateTenantSettings({
+        activeCityIds: selectedCities
       });
 
-      const response = await fetch('http://localhost:8080/api/v1/tenant/onboarding/update', {
-        method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${jwt}`,
-          'X-Tenant-Id': tenantId,
-        },
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Error al actualizar las ciudades');
-      }
-
-      const result = await response.json();
+      console.log('✅ [CitiesConfiguration] Cities updated successfully');
 
       // Actualizar el cache de ciudades activas
-      if (selectedCities && selectedCities.length > 0) {
-        cacheActiveCities(selectedCities);
-      }
+      cacheActiveCities(selectedCities);
 
-      setSuccess('Ciudades actualizadas correctamente. Por favor, recarga la página para ver los cambios.');
+      // Disparar evento personalizado para notificar a otros componentes
+      window.dispatchEvent(new CustomEvent('tenantCitiesUpdated', {
+        detail: { cityIds: selectedCities }
+      }));
+      console.log('📢 [CitiesConfiguration] Evento tenantCitiesUpdated disparado');
+
+      setSuccess('Ciudades actualizadas correctamente. Los cambios se aplicarán inmediatamente.');
       setInitialCities(selectedCities);
 
-      // Cerrar el modal después de 2 segundos
+      // Cerrar el modal después de 1.5 segundos
       setTimeout(() => {
         onClose();
-        window.location.reload(); // Recargar para aplicar cambios
-      }, 2000);
+        // Ya no necesitamos recargar la página completa
+        // El cache se ha actualizado y los componentes lo usarán
+      }, 1500);
 
     } catch (err) {
       console.error('[CitiesConfiguration] Error actualizando ciudades:', err);
@@ -189,14 +144,19 @@ const CitiesConfiguration = ({ onClose }) => {
   // Verificar si hay cambios sin guardar
   const hasChanges = JSON.stringify(selectedCities.sort()) !== JSON.stringify(initialCities.sort());
 
+  // Obtener nombres de ciudades seleccionadas con IDs
+  const selectedCitiesData = useMemo(() => {
+    return selectedCities
+      .map(cityId => availableCities.find(city => city.id === cityId))
+      .filter(Boolean);
+  }, [selectedCities, availableCities]);
+
   if (loadingInitial) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex items-center justify-center h-full" style={{ background: '#1a1a1a' }}>
         <div className="text-center">
-          <Loader2 className={`w-12 h-12 animate-spin mx-auto mb-4 ${
-            isDarkMode ? 'text-blue-400' : 'text-blue-600'
-          }`} />
-          <p className={isDarkMode ? 'text-gray-300' : 'text-gray-700'}>
+          <Loader2 className="w-12 h-12 animate-spin mx-auto mb-4" style={{ color: '#3b82f6' }} />
+          <p style={{ color: '#cccccc' }}>
             Cargando configuración...
           </p>
         </div>
@@ -205,84 +165,178 @@ const CitiesConfiguration = ({ onClose }) => {
   }
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Header Section */}
-      <div className="p-6 border-b" style={{
-        borderColor: isDarkMode ? '#374151' : '#e5e7eb'
-      }}>
+    <div className="h-full flex flex-col" style={{ background: '#1a1a1a' }}>
+        {/* Header Section */}
+        <div className="p-4 sm:p-6 border-b" style={{ borderColor: '#333333', background: '#1a1a1a' }}>
         <div className="flex items-center gap-3 mb-2">
-          <MapPin className={`w-6 h-6 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
-          <h3 className={`text-xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+          <MapPin className="w-5 h-5 sm:w-6 sm:h-6" style={{ color: '#3b82f6' }} />
+          <h3 className="text-lg sm:text-xl font-bold" style={{ color: '#ffffff' }}>
             Configurar Ciudades Activas
           </h3>
         </div>
-        <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+        <p className="text-xs sm:text-sm" style={{ color: '#888888' }}>
           Selecciona las ciudades que deseas monitorear (máximo 10 ciudades)
         </p>
       </div>
 
+      {/* Ciudades Seleccionadas - Badges Horizontales con botón X */}
+      {selectedCities.length > 0 && (
+        <div
+          className="px-4 sm:px-6 py-3 sm:py-4 border-b"
+          style={{
+            borderColor: '#333333',
+            background: '#0f0f0f'
+          }}
+        >
+          <p className="text-xs font-semibold uppercase tracking-wide mb-3" style={{ color: '#888888' }}>
+            Ciudades Seleccionadas ({selectedCities.length}/10)
+          </p>
+          <div
+            className="flex gap-2 overflow-x-auto pb-2"
+            style={{
+              scrollbarWidth: 'thin',
+              scrollbarColor: '#3b82f6 #0f0f0f'
+            }}
+          >
+            {selectedCitiesData.map((city) => (
+              <div
+                key={city.id}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border whitespace-nowrap"
+                style={{
+                  background: '#3b82f6',
+                  borderColor: '#2563eb',
+                  color: '#ffffff',
+                  fontSize: '13px',
+                  fontWeight: '500',
+                  flexShrink: 0
+                }}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                {city.name}
+                <button
+                  onClick={() => removeCity(city.id)}
+                  className="ml-1 p-0.5 rounded hover:bg-blue-700 transition-colors"
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: '#ffffff'
+                  }}
+                  title="Quitar ciudad"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Content Area */}
-      <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-4xl mx-auto space-y-6">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6">
           {/* Success message */}
           {success && (
-            <div className={`border rounded-lg p-4 flex items-start gap-3 transition-colors duration-300 ${
-              isDarkMode
-                ? 'bg-green-900/30 border-green-700 text-green-300'
-                : 'bg-green-50 border-green-200 text-green-800'
-            }`}>
-              <Check className="w-5 h-5 flex-shrink-0 mt-0.5" />
-              <p className="text-sm">{success}</p>
+            <div
+              className="border rounded-xl p-4 flex items-start gap-3 transition-all duration-300 shadow-lg"
+              style={{
+                background: '#1b2d1b',
+                borderColor: '#264a26',
+                color: '#51cf66'
+              }}
+            >
+              <CheckCircle2 className="w-5 h-5 flex-shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold mb-1">¡Actualización exitosa!</p>
+                <p className="text-xs opacity-90">{success}</p>
+              </div>
             </div>
           )}
 
           {/* Error message */}
           {error && (
-            <div className={`border rounded-lg p-4 flex items-start gap-3 transition-colors duration-300 ${
-              isDarkMode
-                ? 'bg-red-900/30 border-red-700 text-red-300'
-                : 'bg-red-50 border-red-200 text-red-800'
-            }`}>
-              <div className="w-5 h-5 flex-shrink-0 mt-0.5">⚠️</div>
-              <p className="text-sm">{error}</p>
+            <div
+              className="border rounded-xl p-4 flex items-start gap-3 transition-all duration-300 shadow-lg"
+              style={{
+                background: '#2d1b1b',
+                borderColor: '#4a2626',
+                color: '#ff6b6b'
+              }}
+            >
+              <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold mb-1">Error</p>
+                <p className="text-xs opacity-90">{error}</p>
+              </div>
             </div>
           )}
 
           {/* Search input */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5" style={{ color: '#888888' }} />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar ciudad..."
-              className={`w-full pl-10 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-300 ${
-                isDarkMode
-                  ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
-                  : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
-              }`}
+              className="w-full pl-10 pr-4 py-3 border rounded-lg focus:ring-2 transition-colors duration-300"
+              style={{
+                background: '#0f0f0f',
+                borderColor: '#333333',
+                color: '#ffffff',
+                outline: 'none'
+              }}
+              onFocus={(e) => {
+                e.target.style.borderColor = '#3b82f6';
+                e.target.style.background = '#262626';
+              }}
+              onBlur={(e) => {
+                e.target.style.borderColor = '#333333';
+                e.target.style.background = '#0f0f0f';
+              }}
             />
           </div>
 
           {/* Selection counter */}
-          <div className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-            <span className={`font-semibold ${selectedCities.length >= 10 ? 'text-orange-500' : 'text-blue-600 dark:text-blue-400'}`}>
+          <div
+            className="flex items-center gap-3 p-3 sm:p-4 rounded-xl border transition-all duration-300"
+            style={{
+              background: selectedCities.length >= 10 ? '#422006' : '#1e3a8a',
+              borderColor: selectedCities.length >= 10 ? '#78350f' : '#1e40af'
+            }}
+          >
+            <div
+              className="flex items-center justify-center w-10 h-10 sm:w-12 sm:h-12 rounded-full font-bold text-base sm:text-lg"
+              style={{
+                background: selectedCities.length >= 10 ? '#ea580c' : '#3b82f6',
+                color: '#ffffff'
+              }}
+            >
               {selectedCities.length}
-            </span>
-            <span className="mx-1">/</span>
-            <span className="font-semibold">10</span> ciudades seleccionadas
-            {selectedCities.length >= 10 && (
-              <span className={`ml-2 text-xs ${isDarkMode ? 'text-orange-400' : 'text-orange-600'}`}>
-                (Límite alcanzado)
-              </span>
-            )}
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-semibold" style={{ color: '#ffffff' }}>
+                {selectedCities.length === 0 && 'No hay ciudades seleccionadas'}
+                {selectedCities.length === 1 && '1 ciudad seleccionada'}
+                {selectedCities.length > 1 && selectedCities.length < 10 && `${selectedCities.length} ciudades seleccionadas`}
+                {selectedCities.length >= 10 && 'Límite de 10 ciudades alcanzado'}
+              </p>
+              <p className="text-xs" style={{ color: '#cccccc' }}>
+                Máximo: 10 ciudades
+              </p>
+            </div>
           </div>
 
           {/* Warning message */}
           {selectedCities.length >= 10 && (
-            <div className={`p-3 rounded-lg text-xs flex items-start gap-2 ${
-              isDarkMode ? 'bg-orange-900/30 border border-orange-700/50 text-orange-300' : 'bg-orange-50 border border-orange-200 text-orange-700'
-            }`}>
+            <div
+              className="p-3 rounded-lg text-xs flex items-start gap-2"
+              style={{
+                background: '#422006',
+                border: '1px solid #78350f',
+                color: '#fbbf24'
+              }}
+            >
               <svg className="w-4 h-4 flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
                 <line x1="12" y1="9" x2="12" y2="13"/>
@@ -293,50 +347,83 @@ const CitiesConfiguration = ({ onClose }) => {
           )}
 
           {/* Cities list */}
-          <div className={`max-h-96 overflow-y-auto rounded-lg border transition-colors duration-300 ${
-            isDarkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-300 bg-gray-50'
-          }`} style={{
-            scrollbarWidth: 'thin',
-            scrollbarColor: isDarkMode ? 'rgb(59, 130, 246) rgb(31, 41, 55)' : 'rgb(59, 130, 246) rgb(243, 244, 246)'
-          }}>
+          <div
+            className="max-h-96 overflow-y-auto rounded-xl border-2 transition-colors duration-300 shadow-inner"
+            style={{
+              borderColor: '#333333',
+              background: '#0f0f0f',
+              scrollbarWidth: 'thin',
+              scrollbarColor: '#3b82f6 #0f0f0f'
+            }}
+          >
             {filteredCities.length === 0 ? (
               <div className="p-8 text-center">
-                <Globe className={`w-12 h-12 mx-auto mb-3 ${isDarkMode ? 'text-gray-600' : 'text-gray-400'}`} />
-                <p className={isDarkMode ? 'text-gray-400' : 'text-gray-600'}>
+                <Globe className="w-12 h-12 mx-auto mb-3" style={{ color: '#444444' }} />
+                <p className="font-medium" style={{ color: '#888888' }}>
                   {availableCities.length === 0 ? 'No hay ciudades disponibles' : 'No se encontraron ciudades'}
                 </p>
+                {searchQuery && (
+                  <p className="text-xs mt-2" style={{ color: '#666666' }}>
+                    Intenta con otro término de búsqueda
+                  </p>
+                )}
               </div>
             ) : (
-              <div className="p-2 space-y-1">
+              <div className="p-3 space-y-2">
                 {filteredCities.map(city => (
                   <label
                     key={city.id}
-                    className={`flex items-center gap-3 px-3 py-3 rounded-lg cursor-pointer transition-all duration-200 border ${
-                      selectedCities.includes(city.id)
-                        ? (isDarkMode ? 'bg-blue-900/30 border-blue-700' : 'bg-blue-50 border-blue-200')
-                        : (isDarkMode ? 'hover:bg-gray-800 border-transparent' : 'hover:bg-gray-100 border-transparent')
-                    }`}
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer transition-all duration-200 border"
+                    style={{
+                      background: selectedCities.includes(city.id) ? '#262626' : '#1a1a1a',
+                      borderColor: selectedCities.includes(city.id) ? '#3b82f6' : '#333333',
+                      width: '100%'
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!selectedCities.includes(city.id)) {
+                        e.currentTarget.style.background = '#262626';
+                        e.currentTarget.style.borderColor = '#444444';
+                      }
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!selectedCities.includes(city.id)) {
+                        e.currentTarget.style.background = '#1a1a1a';
+                        e.currentTarget.style.borderColor = '#333333';
+                      }
+                    }}
                   >
                     <input
                       type="checkbox"
                       checked={selectedCities.includes(city.id)}
                       onChange={() => toggleCity(city.id)}
-                      className="w-5 h-5 rounded border-gray-600 text-blue-600 focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                      className="w-5 h-5 rounded cursor-pointer flex-shrink-0"
+                      style={{
+                        accentColor: '#3b82f6'
+                      }}
                     />
-                    <div className="flex-1">
-                      <p className={`font-medium ${
-                        selectedCities.includes(city.id)
-                          ? (isDarkMode ? 'text-white' : 'text-gray-900')
-                          : (isDarkMode ? 'text-gray-300' : 'text-gray-700')
-                      }`}>
+                    <MapPin
+                      className="w-5 h-5 flex-shrink-0"
+                      style={{
+                        color: selectedCities.includes(city.id) ? '#3b82f6' : '#666666'
+                      }}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold truncate" style={{
+                        color: selectedCities.includes(city.id) ? '#ffffff' : '#cccccc'
+                      }}>
                         {city.name}
                       </p>
-                      <p className={`text-xs ${isDarkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                        ID: {city.id} • {city.code || 'N/A'} • {city.country_code}
+                      <p className="text-xs truncate" style={{ color: '#666666' }}>
+                        ID: {city.id} • Código: {city.code || 'N/A'} • Provincia: {city.country_code}
                       </p>
                     </div>
                     {selectedCities.includes(city.id) && (
-                      <Check className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                      <div
+                        className="flex items-center justify-center w-8 h-8 rounded-full flex-shrink-0"
+                        style={{ background: '#3b82f6' }}
+                      >
+                        <Check className="w-5 h-5" style={{ color: '#ffffff' }} />
+                      </div>
                     )}
                   </label>
                 ))}
@@ -347,37 +434,85 @@ const CitiesConfiguration = ({ onClose }) => {
       </div>
 
       {/* Footer - Action buttons */}
-      <div className={`p-6 border-t ${isDarkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-200 bg-gray-50'}`}>
-        <div className="max-w-4xl mx-auto flex gap-3 justify-end">
-          <button
-            onClick={onClose}
-            disabled={loading}
-            className={`px-6 py-3 rounded-lg font-semibold transition-all duration-200 ${
-              isDarkMode
-                ? 'bg-gray-700 text-white hover:bg-gray-600 disabled:bg-gray-800 disabled:text-gray-500'
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:bg-gray-100 disabled:text-gray-400'
-            }`}
-          >
-            Cancelar
-          </button>
+      <div className="p-4 sm:p-6 border-t" style={{ borderColor: '#333333', background: '#0f0f0f' }}>
+        <div className="max-w-4xl mx-auto">
+          {/* Changes indicator */}
+          {hasChanges && !loading && (
+            <div
+              className="mb-4 p-3 rounded-lg text-sm flex items-center gap-2"
+              style={{
+                background: '#422006',
+                border: '1px solid #78350f',
+                color: '#fbbf24'
+              }}
+            >
+              <AlertCircle className="w-4 h-4" />
+              <span>Tienes cambios sin guardar</span>
+            </div>
+          )}
 
-          <button
-            onClick={handleSave}
-            disabled={loading || selectedCities.length === 0 || !hasChanges}
-            className="px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white rounded-lg font-semibold transition-all duration-200 flex items-center gap-2"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                Guardando...
-              </>
-            ) : (
-              <>
-                <Save className="w-5 h-5" />
-                Guardar Cambios
-              </>
-            )}
-          </button>
+          <div className="flex flex-col sm:flex-row gap-3 justify-end">
+            <button
+              onClick={onClose}
+              disabled={loading}
+              className="px-6 py-3 rounded-xl font-semibold transition-all duration-200 border-2"
+              style={{
+                background: '#1a1a1a',
+                color: '#cccccc',
+                borderColor: '#333333',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                opacity: loading ? 0.5 : 1
+              }}
+              onMouseEnter={(e) => {
+                if (!loading) {
+                  e.currentTarget.style.background = '#333333';
+                  e.currentTarget.style.color = '#ffffff';
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!loading) {
+                  e.currentTarget.style.background = '#1a1a1a';
+                  e.currentTarget.style.color = '#cccccc';
+                }
+              }}
+            >
+              Cancelar
+            </button>
+
+            <button
+              onClick={handleSave}
+              disabled={loading || selectedCities.length === 0 || !hasChanges}
+              className="px-6 py-3 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center gap-2 shadow-lg"
+              style={{
+                background: (loading || selectedCities.length === 0 || !hasChanges) ? '#666666' : '#3b82f6',
+                color: (loading || selectedCities.length === 0 || !hasChanges) ? '#cccccc' : '#ffffff',
+                cursor: (loading || selectedCities.length === 0 || !hasChanges) ? 'not-allowed' : 'pointer',
+                border: 'none'
+              }}
+              onMouseEnter={(e) => {
+                if (!loading && selectedCities.length > 0 && hasChanges) {
+                  e.currentTarget.style.background = '#2563eb';
+                }
+              }}
+              onMouseLeave={(e) => {
+                if (!loading && selectedCities.length > 0 && hasChanges) {
+                  e.currentTarget.style.background = '#3b82f6';
+                }
+              }}
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Guardando...
+                </>
+              ) : (
+                <>
+                  <Save className="w-5 h-5" />
+                  Guardar Cambios
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>

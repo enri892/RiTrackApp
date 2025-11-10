@@ -7,25 +7,36 @@ html, body {
   width: 100vw !important;
 }
 
-/* Contenedor principal */
+/* Contenedor principal - LAYOUT POR DEFECTO (PANTALLAS GRANDES) */
 .rider-map-container {
   display: flex;
+  flex-direction: row;
   width: 100vw;
   height: 100vh;
   background-color: #1a1a1a;
   overflow: hidden;
 }
 
-/* Panel lateral */
+/* Panel lateral - PANTALLAS GRANDES */
 .sidebar {
   width: 40%;
   height: 100vh;
   background-color: #2d2d2d;
-  overflow: hidden; /* CAMBIO: De 'auto' a 'hidden' para eliminar scroll */
+  overflow: hidden;
   border-right: 1px solid #404040;
+  flex-shrink: 0;
 }
 
-/* Contenedor de botones de ciudad */
+.sidebar-desktop {
+  order: 1;
+}
+
+/* Transición suave SOLO cuando se activa con botones - Desktop */
+.sidebar-desktop.with-transition {
+  transition: width 0.15s ease-out !important;
+}
+
+/* Contenedor de botones de ciudad - PANTALLAS GRANDES */
 .city-buttons-container {
   display: flex;
   width: 60%;
@@ -40,6 +51,17 @@ html, body {
   gap: 15px;
   border-bottom: 1px solid #404040;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  transition: width 0.15s ease-out;
+}
+
+/* Transición suave para botones de ciudad en desktop */
+.city-buttons-desktop {
+  transition: width 0.15s ease-out;
+}
+
+/* Logo RiTrack - Oculto por defecto en pantallas grandes */
+.ritrack-logo-responsive {
+  display: none;
 }
 
 /* Estilos base para botones */
@@ -53,7 +75,7 @@ html, body {
   font-weight: 600;
   font-family: "Montserrat", sans-serif;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.15s ease-out;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   position: relative;
   overflow: hidden;
@@ -97,12 +119,19 @@ html, body {
   outline-offset: 2px;
 }
 
-/* Contenedor del mapa */
+/* Contenedor del mapa - PANTALLAS GRANDES */
 .map-container {
   width: 60%;
   height: 100vh;
   position: relative;
   background-color: #1a1a1a;
+  flex-shrink: 0;
+}
+
+/* Transición suave para map-container en desktop */
+.map-container-desktop {
+  transition: width 0.15s ease-out;
+  order: 3;
 }
 
 /* Status bar en la esquina inferior izquierda */
@@ -117,13 +146,26 @@ html, body {
     rgba(26, 26, 26, 0.95) 100%
   );
   color: #e9ecef;
-  padding: 12px 18px;
+  padding: 10px 14px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 11px;
   font-family: "Monaco", "Menlo", monospace;
   border: 1px solid #404040;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 350px;
+  min-width: 250px;
+  width: auto;
+}
+
+.status-bar > div {
+  white-space: nowrap;
+  overflow: visible;
+  flex-shrink: 0;
+  line-height: 1.3;
 }
 
 /* Estilos para el status del WebSocket */
@@ -262,6 +304,28 @@ html, body {
   }
 }
 
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
 .ws-status-connected {
   animation: pulse 2s ease-in-out infinite;
 }
@@ -308,6 +372,29 @@ html, body {
   }
 }
 
+/* Animaciones para el panel de mapas */
+@keyframes mapPanelOpen {
+  0% {
+    opacity: 0;
+    transform: translateY(15px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mapPanelClose {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(15px) scale(0.95);
+  }
+}
+
 /* Estilos para el popup sticky */
 .rider-popup-sticky .leaflet-popup-content-wrapper {
   background-color: #2d2d2d !important;
@@ -316,11 +403,15 @@ html, body {
   border-radius: 12px !important;
   box-shadow: 0 2px 3px rgba(61, 61, 61, 0.4) !important;
   padding: 0 !important;
+  max-width: 320px !important;
+  min-width: 240px !important;
 }
 
 .rider-popup-sticky .leaflet-popup-content {
   margin: 0 !important;
   padding: 0 !important;
+  max-width: 320px !important;
+  width: auto !important;
 }
 
 .rider-popup-sticky .leaflet-popup-tip {
@@ -329,22 +420,23 @@ html, body {
 }
 
 .rider-popup-content {
-  padding: 15px;
-  min-width: 220px;
+  padding: 12px;
+  min-width: 240px;
+  max-width: 300px;
 }
 
 .rider-popup-content h4 {
-  margin: 0 0 10px 0;
+  margin: 0 0 8px 0;
   color: #3b82f6;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: bold;
   border-bottom: 1px solid #404040;
-  padding-bottom: 8px;
+  padding-bottom: 6px;
 }
 
 .popup-info {
-  font-size: 13px;
-  line-height: 1.8;
+  font-size: 12px;
+  line-height: 1.4;
   color: #e0e0e0;
 }
 
@@ -356,6 +448,7 @@ html, body {
 .popup-info span {
   display: flex;
   align-items: center;
+  margin-bottom: 4px;
 }
 
 /* Estilo especial para pedidos entregados */
@@ -390,12 +483,13 @@ html, body {
   color: #2196f3 !important;
   font-weight: bold;
   background-color: rgba(33, 150, 243, 0.1);
-  padding: 4px 8px;
+  padding: 3px 6px;
   border-radius: 4px;
   display: inline-block !important;
-  margin: 6px 0;
+  margin: 3px 0;
   animation: pulse-blue 2s ease-in-out infinite;
   width: fit-content;
+  font-size: 11px;
 }
 
 @keyframes pulse-blue {
@@ -409,24 +503,24 @@ html, body {
 }
 
 .coords {
-  font-size: 11px;
+  font-size: 10px;
   color: #888888;
   font-family: monospace;
-  margin-top: 8px;
-  padding-top: 8px;
+  margin-top: 6px;
+  padding-top: 6px;
   border-top: 1px solid #333333;
 }
 
 .popup-details-btn {
-  margin-top: 12px;
+  margin-top: 8px;
   width: 100%;
-  padding: 8px 12px;
+  padding: 7px 10px;
   background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
   color: white;
   border: none;
   border-radius: 6px;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   transition: all 0.3s;
 }
@@ -464,6 +558,12 @@ html, body {
   font-size: 20px !important;
   font-weight: bold !important;
   padding: 4px !important;
+  width: 24px !important;
+  height: 24px !important;
+  line-height: 20px !important;
+  text-align: center !important;
+  border-radius: 50% !important;
+  overflow: hidden !important;
 }
 
 .leaflet-popup-close-button:hover {
@@ -570,26 +670,6 @@ html, body {
   background-color: #1a1a1a;
 }
 
-/* Status bar en la esquina inferior izquierda */
-.status-bar {
-  position: absolute;
-  bottom: 15px;
-  left: 15px;
-  z-index: 1000;
-  background: linear-gradient(
-    135deg,
-    rgba(45, 45, 45, 0.95) 0%,
-    rgba(26, 26, 26, 0.95) 100%
-  );
-  color: #e9ecef;
-  padding: 12px 18px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-family: "Monaco", "Menlo", monospace;
-  border: 1px solid #404040;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(10px);
-}
 /* =================================================================
    RESPONSIVE PARA MÓVILES - BOTONES CENTRADOS Y MEJOR DISTRIBUIDOS
    ================================================================= */
@@ -625,11 +705,26 @@ html, body {
     right: auto !important;
   }
 
-  /* Botón TODAS ocupa línea completa */
+  /* Logo RiTrack visible en móvil - POSICIÓN ABSOLUTA A LA IZQUIERDA */
+  .ritrack-logo-responsive {
+    display: flex !important;
+    position: absolute;
+    left: 12px;
+    align-items: center;
+  }
+
+  /* Botones centrados - con espacio para el logo */
+  .city-buttons-container.mobile-layout {
+    justify-content: center !important;
+    padding-left: 110px !important; /* Espacio para el logo */
+    padding-right: 12px !important;
+  }
+
+  /* Botón TODAS - primera línea centrado */
   .city-buttons-container.mobile-layout .city-button:first-child {
-    flex: 0 0 calc(100% - 16px); /* Línea completa menos padding */
-    max-width: 300px; /* Ancho máximo para no ser demasiado largo */
-    margin: 0 auto 4px auto; /* Centrado con margen inferior */
+    flex: 0 0 calc(100% - 110px);
+    max-width: 300px;
+    margin: 0 auto 4px auto;
     background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
     color: white;
     border-color: #3b82f6;
@@ -653,7 +748,7 @@ html, body {
     height: 50vh !important;
     grid-row: 2;
     position: relative !important;
-    border-bottom: 3px solid #3b82f6;
+    border-bottom: none;
     background-color: #1a1a1a;
   }
 
@@ -673,13 +768,22 @@ html, body {
   .status-bar {
     bottom: 10px;
     left: 10px;
-    right: 10px;
-    padding: 8px 12px;
-    font-size: 11px;
+    right: auto;
+    max-width: 280px;
+    min-width: 200px;
+    padding: 8px 10px;
+    font-size: 9px;
     display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    justify-content: space-between;
+    flex-direction: column;
+    gap: 3px;
+    justify-content: flex-start;
+    width: auto;
+  }
+
+  .status-bar > div {
+    white-space: nowrap;
+    overflow: visible;
+    line-height: 1.2;
   }
 }
 
@@ -687,6 +791,17 @@ html, body {
 @media (max-width: 400px) {
   .city-buttons-container.mobile-layout .city-button:not(:first-child) {
     flex: 0 0 calc(50% - 8px); /* 2 por línea en pantallas muy pequeñas */
+  }
+
+  /* En pantallas muy pequeñas, reducir padding para el logo */
+  .city-buttons-container.mobile-layout {
+    padding-left: 100px !important;
+  }
+
+  /* Ajustar tamaño del logo en pantallas muy pequeñas */
+  .ritrack-logo-responsive > div {
+    font-size: 0.85rem !important;
+    padding: 5px 8px !important;
   }
 }
 
@@ -710,9 +825,10 @@ html, body {
     overflow: hidden !important; /* NO scroll */
   }
 
-  /* Botones centrados arriba */
-  .city-buttons-container {
+  /* Botones centrados arriba - RESPONSIVE */
+  .city-buttons-responsive {
     order: 1 !important;
+    flex: 0 0 auto !important;
     position: relative !important;
     width: 100% !important;
     height: auto !important;
@@ -724,31 +840,71 @@ html, body {
     gap: 10px !important;
     background: linear-gradient(135deg, #2d2d2d 0%, #1f1f1f 100%);
     border-bottom: 2px solid #404040;
-    top: 0 !important;
+    top: auto !important;
     right: auto !important;
     left: auto !important;
     z-index: 1000;
   }
 
-  /* Mapa - altura fija */
-  .map-container {
-    order: 2 !important;
-    width: 100% !important;
-    height: 50vh !important;
-    min-height: 400px !important; /* Altura mínima */
-    position: relative !important;
-    border-bottom: 2px solid #3b82f6;
+  /* Logo RiTrack visible en tablets - POSICIÓN ABSOLUTA A LA IZQUIERDA */
+  .ritrack-logo-responsive {
+    display: flex !important;
+    position: absolute;
+    left: 12px;
+    align-items: center;
   }
 
-  /* Sidebar/Filter abajo - SIN SCROLL */
-  .sidebar {
-    order: 3 !important;
+  /* Botones centrados - con espacio para el logo */
+  .city-buttons-container {
+    justify-content: center !important;
+    padding-left: 110px !important;
+    padding-right: 12px !important;
+  }
+
+  /* Botón TODAS - primera línea centrado */
+  .city-button:first-child {
+    flex: 0 0 calc(100% - 130px) !important;
+    max-width: 350px !important;
+    margin: 0 auto 4px auto !important;
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+    color: white !important;
+    border-color: #3b82f6 !important;
+  }
+
+  /* Mapa - altura dinámica controlada por JS */
+  .map-container {
+    order: 2 !important;
+    flex: 0 0 auto !important;
     width: 100% !important;
-    height: auto !important; /* Altura automática */
-    min-height: 50vh !important; /* Altura mínima */
-    overflow: hidden !important; /* NO scroll */
+    position: relative !important;
+    border-bottom: none;
+    overflow: hidden;
+  }
+
+  /* Transición SOLO cuando se activa con botones */
+  .map-container.with-transition {
+    transition: height 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  }
+
+  /* Barra divisoria */
+  .resize-divider {
+    order: 3 !important;
+  }
+
+  /* Sidebar/Filter - altura dinámica controlada por JS */
+  .sidebar {
+    order: 4 !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    overflow: hidden !important;
     border-right: none !important;
     border-top: none !important;
+    position: relative !important;
+  }
+
+  /* Transición SOLO cuando se activa con botones */
+  .sidebar.with-transition {
+    transition: height 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
   }
 
   /* Botón TODAS - línea completa */
@@ -771,8 +927,21 @@ html, body {
   .status-bar {
     bottom: 10px !important;
     left: 10px !important;
-    right: 10px !important;
-    max-width: none !important;
+    right: auto !important;
+    max-width: 300px !important;
+    min-width: 220px !important;
+    padding: 8px 12px !important;
+    font-size: 10px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 3px !important;
+    width: auto !important;
+  }
+
+  .status-bar > div {
+    white-space: nowrap !important;
+    overflow: visible !important;
+    line-height: 1.2 !important;
   }
 }
 
@@ -789,4 +958,563 @@ html, body {
   will-change: transform;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+}
+
+/* ========================================
+   BARRA DIVISORIA REDIMENSIONABLE
+   ======================================== */
+
+.resize-divider {
+  display: none; /* Oculto por defecto */
+  position: relative;
+  width: 100%;
+  height: 10px;
+  background: #404040;
+  z-index: 1001;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  border-top: 1px solid #505050;
+  border-bottom: 1px solid #505050;
+}
+
+.resize-divider-line {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.resize-divider-handle {
+  padding: 6px 14px;
+  background: #2d2d2d;
+  border-radius: 8px;
+  color: #adb5bd;
+  transition: all 0.2s ease;
+  border: 1px solid #505050;
+}
+
+.resize-divider:hover .resize-divider-handle {
+  background: #3d3d3d;
+  color: #e9ecef;
+  transform: scale(1.08);
+  border-color: #606060;
+}
+
+.resize-divider:active .resize-divider-handle {
+  background: #4d4d4d;
+  color: white;
+  transform: scale(1.05);
+  border-color: #707070;
+}
+
+/* Botones de reset */
+.resize-reset-button {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1002;
+  padding: 10px 20px;
+  background: linear-gradient(135deg, #495057 0%, #343a40 100%);
+  color: white;
+  border: 1px solid #6c757d;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s ease;
+  animation: pulse-button-gray 2s ease-in-out infinite, fadeInScale 0.3s ease-out;
+  letter-spacing: 0.3px;
+}
+
+@keyframes fadeInScale {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+.resize-reset-button:hover {
+  background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+  transform: translateX(-50%) translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  border-color: #adb5bd;
+}
+
+.resize-reset-button:active {
+  transform: translateX(-50%) translateY(0);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  background: linear-gradient(135deg, #343a40 0%, #212529 100%);
+}
+
+.resize-reset-top {
+  top: 50%;
+}
+
+.resize-reset-bottom {
+  top: 20px;
+}
+
+@keyframes pulse-button-gray {
+  0%, 100% {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+  50% {
+    box-shadow: 0 4px 20px rgba(108, 117, 125, 0.5);
+  }
+}
+
+/* ========================================
+   DIVISOR HORIZONTAL (DESKTOP)
+   ======================================== */
+
+.resize-divider-horizontal {
+  display: none; /* Oculto por defecto, se muestra en desktop */
+  position: relative;
+  width: 6px;
+  height: 100vh;
+  background: #404040;
+  z-index: 1001;
+  cursor: ew-resize;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  border-left: 1px solid #505050;
+  border-right: 1px solid #505050;
+  flex-shrink: 0;
+  order: 2;
+}
+
+.resize-divider-handle-horizontal {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 14px 6px;
+  background: #2d2d2d;
+  border-radius: 8px;
+  color: #adb5bd;
+  transition: all 0.2s ease;
+  border: 1px solid #505050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+}
+
+.resize-divider-horizontal:hover .resize-divider-handle-horizontal {
+  background: #3d3d3d;
+  color: #e9ecef;
+  transform: translate(-50%, -50%) scale(1.08);
+  border-color: #606060;
+}
+
+.resize-divider-horizontal:active .resize-divider-handle-horizontal {
+  background: #4d4d4d;
+  color: white;
+  transform: translate(-50%, -50%) scale(1.05);
+  border-color: #707070;
+}
+
+/* Botones de reset horizontales */
+.resize-reset-left,
+.resize-reset-right {
+  position: absolute;
+  z-index: 1002;
+  padding: 10px 20px;
+  background: linear-gradient(135deg, #495057 0%, #343a40 100%);
+  color: white;
+  border: 1px solid #6c757d;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s ease;
+  animation: pulse-button-gray 2s ease-in-out infinite, fadeInScale 0.3s ease-out;
+  letter-spacing: 0.3px;
+}
+
+.resize-reset-left:hover,
+.resize-reset-right:hover {
+  background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+  transform: translateY(-50%) translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+  border-color: #adb5bd;
+}
+
+.resize-reset-left:active,
+.resize-reset-right:active {
+  transform: translateY(-50%) translateY(0);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  background: linear-gradient(135deg, #343a40 0%, #212529 100%);
+}
+
+/* Mostrar divisor horizontal en desktop */
+@media (min-width: 1684px) {
+  .resize-divider-horizontal {
+    display: block !important;
+  }
+}
+
+/* Mostrar barra divisoria vertical en responsive */
+@media (max-width: 1683px) {
+  .resize-divider {
+    display: block !important;
+  }
+}
+
+/* ========================================
+   ESTILOS INLINE CONVERTIDOS A CLASES
+   ======================================== */
+
+/* Logo RiTrack */
+.ritrack-logo-content {
+  font-size: 1rem;
+  font-weight: bold;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 6px 10px;
+  background-color: #667eea;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+/* Route Info Container */
+.route-info-container {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 10px;
+  background: rgba(59, 130, 246, 0.2);
+  border-radius: 5px;
+  margin-top: 5px;
+}
+
+/* Botón limpiar ruta */
+.route-clear-button {
+  background: #ef4444;
+  color: white;
+  border: none;
+  padding: 2px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.route-clear-button:hover {
+  background: #dc2626;
+}
+
+/* Delivery Popup Content */
+.delivery-popup-content {
+  text-align: center;
+}
+
+.delivery-popup-address {
+  font-size: 12px;
+}
+
+/* Rider status color - se aplica dinámicamente */
+.rider-status-text {
+  /* El color se aplica dinámicamente desde JS */
+}
+
+/* Botón ver rutas de entrega */
+.view-route-button {
+  margin-top: 8px;
+  width: 100%;
+  padding: 6px;
+  background: #10b981;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.2s ease;
+}
+
+.view-route-button:hover {
+  background: #059669;
+}
+
+.view-route-button:disabled {
+  background: #6b7280;
+  cursor: wait;
+}
+
+/* ========================================
+   MAP SELECTOR (estilo Google Maps)
+   ======================================== */
+
+/* Container principal del selector */
+.map-selector-container {
+  position: absolute;
+  bottom: 50px;
+  right: 20px;
+  z-index: 1000;
+}
+
+/* Botón principal del selector */
+.map-selector-button {
+  width: 100px;
+  height: 100px;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  border: 2px solid #1a1a1a;
+  background: #1a1a1a;
+  transition: all 0.2s ease;
+}
+
+.map-selector-button:hover {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.7);
+  border-color: #3b82f6;
+}
+
+.map-selector-button:active {
+  transform: scale(0.95);
+}
+
+.map-selector-button img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Panel expandido con animación */
+.map-selector-panel {
+  position: absolute;
+  bottom: 120px;
+  right: 0;
+  background: #1a1a1a;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+  padding: 12px;
+  min-width: 280px;
+  transform-origin: bottom right;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.map-selector-panel.opening {
+  animation: mapPanelOpen 0.25s ease-out forwards;
+}
+
+.map-selector-panel.closing {
+  animation: mapPanelClose 0.25s ease-in forwards;
+}
+
+/* Grid de mapas */
+.map-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+/* Item individual de mapa */
+.map-selector-item {
+  cursor: pointer;
+  text-align: center;
+}
+
+/* Preview del mapa */
+.map-preview-container {
+  width: 80px;
+  height: 80px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 2px solid #333;
+  margin-bottom: 4px;
+  transition: all 0.2s;
+  background: #222;
+}
+
+.map-preview-container.selected {
+  border: 3px solid #3b82f6;
+}
+
+.map-preview-container:hover:not(.selected) {
+  border: 2px solid #555;
+}
+
+.map-preview-container img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Nombre del mapa */
+.map-name {
+  font-size: 11px;
+  color: #ccc;
+  font-weight: normal;
+}
+
+.map-name.selected {
+  color: #3b82f6;
+  font-weight: bold;
+}
+
+/* Separador */
+.map-selector-separator {
+  height: 1px;
+  background: #333;
+  margin: 12px 0;
+}
+
+/* ========================================
+   PERSONALIZACIÓN DE POLÍGONOS
+   ======================================== */
+
+/* Sección de personalización */
+.polygon-customization {
+  margin-bottom: 12px;
+}
+
+/* Título de sección */
+.polygon-section-title {
+  color: #ccc;
+  font-size: 12px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+/* Título con valor (opacidad) */
+.polygon-section-title-with-value {
+  color: #ccc;
+  font-size: 12px;
+  font-weight: bold;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.opacity-value {
+  background: #222;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-family: monospace;
+}
+
+/* Grid de colores */
+.color-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+/* Item de color */
+.color-palette-item {
+  width: 100%;
+  height: 32px;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 2px solid #333;
+  transition: all 0.2s;
+  box-shadow: none;
+}
+
+.color-palette-item.selected {
+  border: 3px solid #3b82f6;
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.5);
+}
+
+.color-palette-item:hover:not(.selected) {
+  border: 2px solid #555;
+}
+
+/* Input de color personalizado */
+.color-input-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.color-picker-input {
+  width: 40px;
+  height: 32px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  background: transparent;
+}
+
+.color-text-input {
+  flex: 1;
+  padding: 6px 8px;
+  background: #222;
+  border: 1px solid #333;
+  border-radius: 4px;
+  color: #ccc;
+  font-size: 11px;
+  font-family: monospace;
+}
+
+.color-text-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+/* Slider de opacidad */
+.opacity-slider {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.opacity-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #3b82f6;
+  cursor: pointer;
+  box-shadow: 0 0 4px rgba(0,0,0,0.3);
+}
+
+.opacity-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #3b82f6;
+  cursor: pointer;
+  box-shadow: 0 0 4px rgba(0,0,0,0.3);
+  border: none;
+}
+
+/* Resize divider handle span */
+.resize-divider-handle span {
+  font-size: 16px;
+}
+
+/* Company indicator */
+.company-indicator {
+  color: #3b82f6;
+  font-weight: bold;
 }

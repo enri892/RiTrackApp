@@ -1,5 +1,6 @@
 // useMetricsDownload.js
 import { useState } from "react";
+import { getJWT, getTenantId } from "../../../utils/auth";
 
 /**
  * Hook para descargar métricas en formato CSV
@@ -12,6 +13,16 @@ export const useMetricsDownload = (apiUrl) => {
     total: 0,
     status: "",
   });
+
+  // Helper function to get auth headers
+  const getAuthHeaders = () => {
+    const jwt = getJWT();
+    const tenantId = getTenantId();
+    return {
+      'Authorization': `Bearer ${jwt}`,
+      'X-Tenant-Id': tenantId?.toString() || '',
+    };
+  };
 
   /**
    * Descarga métricas diarias de un rango de fechas (TODOS los riders)
@@ -49,7 +60,10 @@ export const useMetricsDownload = (apiUrl) => {
 
       while (hasMore && page < maxPages) {
         const response = await fetch(
-          `${apiUrl}/metrics/daily/date-range?startDate=${startDate}&endDate=${endDate}&page=${page}&size=100`
+          `${apiUrl}/metrics/daily/date-range?startDate=${startDate}&endDate=${endDate}&page=${page}&size=100`,
+          {
+            headers: getAuthHeaders()
+          }
         );
 
         if (!response.ok) {
@@ -174,7 +188,10 @@ export const useMetricsDownload = (apiUrl) => {
 
       while (hasMore && page < maxPages) {
         const response = await fetch(
-          `${apiUrl}/metrics/weekly/week/${week}?page=${page}&size=100`
+          `${apiUrl}/metrics/weekly/week/${week}?page=${page}&size=100`,
+          {
+            headers: getAuthHeaders()
+          }
         );
 
         if (!response.ok) {

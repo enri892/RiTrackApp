@@ -195,24 +195,26 @@ function SlidingMenu({ isOpen, onClose, onMenuAction }) {
 
         {/* Footer del menú */}
         <div className="sliding-menu-footer">
-          {/* Botón de logout */}
+          {/* Botón para volver al inicio */}
           <button
             className="sliding-menu-logout"
-            onClick={() => handleMenuClick("logout")}
+            onClick={() => {
+              window.location.href = 'http://localhost:3000/dashboard/applications';
+            }}
           >
             <div className="sliding-menu-logout-icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                 <path
-                  d="M17 7L15.59 8.41L18.17 11H8V13H18.17L15.59 15.59L17 17L22 12L17 7ZM4 5H12V3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H12V19H4V5Z"
+                  d="M10 20V14H14V20H19V12H22L12 3L2 12H5V20H10Z"
                   fill="currentColor"
                 />
               </svg>
             </div>
-            <span>Cerrar sesión</span>
+            <span>Volver al inicio</span>
           </button>
 
           <div className="sliding-menu-version">
-            <span>Riders Manager v1.0</span>
+            <span>RiTrack v1.0</span>
             <div className="sliding-menu-heart">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <path

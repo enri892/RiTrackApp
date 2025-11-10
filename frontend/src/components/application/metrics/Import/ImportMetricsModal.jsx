@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
+import { metricsApi } from '../../../../services/api';
 import './ImportMetricsModal.css';
 
-function ImportMetricsModal({ isOpen, onClose, apiUrl }) {
+function ImportMetricsModal({ isOpen, onClose }) {
   const [selectedFile, setSelectedFile] = useState(null);
   const [importType, setImportType] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -79,79 +80,70 @@ function ImportMetricsModal({ isOpen, onClose, apiUrl }) {
     setError(null);
     setUploadResult(null);
 
-    const formData = new FormData();
-    formData.append('file', selectedFile);
-
-    const endpoint = importType === 'daily' 
-      ? `${apiUrl}/metrics/upload/daily`
-      : `${apiUrl}/metrics/upload/weekly`;
-
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        body: formData,
-      });
+      // Usar el servicio centralizado de API
+      const uploadFunction = importType === 'daily'
+        ? metricsApi.uploadDailyMetrics
+        : metricsApi.uploadWeeklyMetrics;
 
-      const data = await response.json();
+      const data = await uploadFunction(selectedFile);
 
-      if (response.ok) {
-        // Verificar si realmente fue exitoso
-        const result = data.result || {};
-        const hasErrors = result.errors && result.errors > 0;
-        const hasSuccess = (result.created && result.created > 0) || (result.updated && result.updated > 0);
+      // Verificar si realmente fue exitoso
+      const result = data.result || {};
+      const hasErrors = result.errors && result.errors > 0;
+      const hasSuccess = (result.created && result.created > 0) || (result.updated && result.updated > 0);
 
-        if (hasErrors && !hasSuccess) {
-          // Solo errores, no fue exitoso
-          setError('El archivo tiene errores de formato. Verifica que sea el archivo correcto.');
-          setUploadResult({
-            success: false,
-            details: result
-          });
-        } else if (hasErrors && hasSuccess) {
-          // Parcialmente exitoso
-          setUploadResult({
-            success: true,
-            message: `Importación completada con algunas advertencias`,
-            details: result,
-            partial: true
-          });
-        } else {
-          // Completamente exitoso
-          setUploadResult({
-            success: true,
-            message: `Importación completada exitosamente`,
-            details: result
-          });
-          setSelectedFile(null);
-          if (fileInputRef.current) {
-            fileInputRef.current.value = '';
-          }
-        }
+      if (hasErrors && !hasSuccess) {
+        // Solo errores, no fue exitoso
+        setError('El archivo tiene errores de formato. Verifica que sea el archivo correcto.');
+        setUploadResult({
+          success: false,
+          details: result
+        });
+      } else if (hasErrors && hasSuccess) {
+        // Parcialmente exitoso
+        setUploadResult({
+          success: true,
+          message: `Importación completada con algunas advertencias`,
+          details: result,
+          partial: true
+        });
       } else {
-        // Manejar errores del servidor
-        let errorMessage = 'Error al procesar el archivo';
-        
-        if (data.message) {
-          const msg = data.message.toLowerCase();
-          
-          // Detectar error de archivo incorrecto
-          if (msg.includes('semanal') && msg.includes('diario')) {
-            errorMessage = importType === 'daily' 
-              ? 'Estás subiendo un archivo de métricas semanales en el apartado de diarias'
-              : 'Estás subiendo un archivo de métricas diarias en el apartado de semanales';
-          } else if (msg.includes('formato') || msg.includes('columna')) {
-            errorMessage = 'El formato del archivo CSV no es válido para este tipo de métricas';
-          } else {
-            errorMessage = data.message;
-          }
+        // Completamente exitoso
+        setUploadResult({
+          success: true,
+          message: `Importación completada exitosamente`,
+          details: result
+        });
+        setSelectedFile(null);
+        if (fileInputRef.current) {
+          fileInputRef.current.value = '';
         }
-        
-        setError(errorMessage);
-        setUploadResult(null);
       }
+
     } catch (err) {
       console.error('Error uploading file:', err);
-      setError('Error de conexión al subir el archivo');
+
+      // Manejar errores del servidor
+      let errorMessage = 'Error al procesar el archivo';
+
+      if (err.message) {
+        const msg = err.message.toLowerCase();
+
+        // Detectar error de archivo incorrecto
+        if (msg.includes('semanal') && msg.includes('diario')) {
+          errorMessage = importType === 'daily'
+            ? 'Estás subiendo un archivo de métricas semanales en el apartado de diarias'
+            : 'Estás subiendo un archivo de métricas diarias en el apartado de semanales';
+        } else if (msg.includes('formato') || msg.includes('columna')) {
+          errorMessage = 'El formato del archivo CSV no es válido para este tipo de métricas';
+        } else {
+          errorMessage = err.message;
+        }
+      }
+
+      setError(errorMessage);
+      setUploadResult(null);
     } finally {
       setUploading(false);
     }

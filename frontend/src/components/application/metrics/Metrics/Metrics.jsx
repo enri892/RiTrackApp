@@ -2,8 +2,10 @@ import React, { useState, useEffect, useMemo } from "react";
 import "./Metrics.css";
 import { useMetricsDownload } from "../../hooks/useMetricsDownload";
 import { DownloadIndicator } from "../Download/";
-import { getFilterCities } from "../../../../config/companies";
-export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
+import { useTenantCities } from "../../../../hooks/useTenantCities";
+import { getJWT, getTenantId } from "../../../../utils/auth";
+
+export const Metrics = ({ isOpen, onClose, apiUrl }) => {
   const [activeTab, setActiveTab] = useState("specific");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -19,6 +21,9 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
     week: "",
   });
   const [totalMetricsData, setTotalMetricsData] = useState(null);
+
+  // ===== MULTI-TENANT: Usar ciudades dinámicas del tenant =====
+  const { tenantCities } = useTenantCities();
 
   // Después de const [totalCurrentPage, setTotalCurrentPage] = useState(0);
   const [selectedCities, setSelectedCities] = useState([]);
@@ -39,10 +44,10 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
 
   // Seleccionar/deseleccionar todas
   const toggleAllCities = () => {
-    if (selectedCities.length === filterCities.length) {
+    if (selectedCities.length === tenantCities.length) {
       setSelectedCities([]);
     } else {
-      setSelectedCities(filterCities.map((c) => c.code));
+      setSelectedCities(tenantCities.map((c) => c.code));
     }
     setTotalCurrentPage(0);
   };
@@ -75,8 +80,6 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
     direction: null, // 'asc', 'desc', o null
   });
 
-  // Ciudades para filtrar
-  const filterCities = getFilterCities(company);
   // Estado para los datos de rider específico
   const [metricsData, setMetricsData] = useState(null);
   const [summaryData, setSummaryData] = useState(null);
@@ -87,6 +90,17 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
     isDownloading,
     downloadProgress,
   } = useMetricsDownload(apiUrl);
+
+  // Helper function to get auth headers
+  const getAuthHeaders = () => {
+    const jwt = getJWT();
+    const tenantId = getTenantId();
+    return {
+      'Authorization': `Bearer ${jwt}`,
+      'X-Tenant-Id': tenantId?.toString() || '',
+    };
+  };
+
   useEffect(() => {
     setTotalCurrentPage(0);
   }, [totalMetricsData, selectedCities]);
@@ -131,8 +145,14 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
       return data;
     }
 
-    // Filtrar por las ciudades seleccionadas
-    return data.filter((rider) => selectedCities.includes(rider.city));
+    // Filtrar directamente por código (lo más probable es que rider.city sea el código)
+    return data.filter((rider) => {
+      const riderCity = rider.city;
+      if (!riderCity) return false;
+
+      // El backend probablemente devuelve el código directamente
+      return selectedCities.includes(riderCity);
+    });
   };
   // Función mejorada para ordenar
   const sortData = (data, useAllData = false) => {
@@ -243,7 +263,10 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
       const response = await fetch(
         `${apiUrl}/metrics/daily/date-range?` +
           `startDate=${totalFormData.startDate}&endDate=${totalFormData.endDate}` +
-          `&page=${page}&size=20`
+          `&page=${page}&size=20`,
+        {
+          headers: getAuthHeaders()
+        }
       );
       if (!response.ok) throw new Error(`Error: ${response.status}`);
       const data = await response.json();
@@ -262,7 +285,10 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
           const allResponse = await fetch(
             `${apiUrl}/metrics/daily/date-range?` +
               `startDate=${totalFormData.startDate}&endDate=${totalFormData.endDate}` +
-              `&page=${currentPageAll}&size=100`
+              `&page=${currentPageAll}&size=100`,
+            {
+              headers: getAuthHeaders()
+            }
           );
           if (!allResponse.ok) throw new Error(`Error: ${allResponse.status}`);
           const allPageData = await allResponse.json();
@@ -301,7 +327,10 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
       // Fetch página actual para mostrar
       const response = await fetch(
         `${apiUrl}/metrics/weekly/week/${totalFormData.week}?` +
-          `page=${page}&size=20`
+          `page=${page}&size=20`,
+        {
+          headers: getAuthHeaders()
+        }
       );
       if (!response.ok) {
         throw new Error(`Error: ${response.status}`);
@@ -321,7 +350,10 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
         while (hasMore) {
           const allResponse = await fetch(
             `${apiUrl}/metrics/weekly/week/${totalFormData.week}?` +
-              `page=${currentPageAll}&size=100`
+              `page=${currentPageAll}&size=100`,
+            {
+              headers: getAuthHeaders()
+            }
           );
 
           if (!allResponse.ok) throw new Error(`Error: ${allResponse.status}`);
@@ -372,7 +404,10 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
       const response = await fetch(
         `${apiUrl}/metrics/daily/rider/${formData.riderId}/date-range?` +
           `startDate=${formData.startDate}&endDate=${formData.endDate}` +
-          `&page=${page}&size=20`
+          `&page=${page}&size=20`,
+        {
+          headers: getAuthHeaders()
+        }
       );
       if (!response.ok) {
         throw new Error(`Error: ${response.status}`);
@@ -399,7 +434,10 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
     try {
       const response = await fetch(
         `${apiUrl}/metrics/daily/rider/${formData.riderId}/summary?` +
-          `startDate=${formData.startDate}&endDate=${formData.endDate}`
+          `startDate=${formData.startDate}&endDate=${formData.endDate}`,
+        {
+          headers: getAuthHeaders()
+        }
       );
       if (!response.ok) {
         throw new Error(`Error: ${response.status}`);
@@ -926,14 +964,14 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
                             <input
                               type="checkbox"
                               checked={
-                                selectedCities.length === filterCities.length
+                                selectedCities.length === tenantCities.length
                               }
                               onChange={toggleAllCities}
                               onClick={(e) => e.stopPropagation()} // Prevenir doble disparo
                             />
                             <span className="checkbox-label">
                               <span className="checkbox-mark"></span>
-                              {selectedCities.length === filterCities.length
+                              {selectedCities.length === tenantCities.length
                                 ? "DESELECCIONAR TODAS"
                                 : "SELECCIONAR TODAS"}
                             </span>
@@ -942,7 +980,7 @@ export const Metrics = ({ isOpen, onClose, apiUrl, company }) => {
 
                         {/* Lista de ciudades con checkboxes */}
                         <div className="select-dropdown-options">
-                          {filterCities.map((city) => (
+                          {tenantCities.map((city) => (
                             <div
                               key={city.id}
                               className="checkbox-option"

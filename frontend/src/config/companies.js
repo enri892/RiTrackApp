@@ -1,26 +1,43 @@
 // src/config/companies.js
 /**
- * ⚠️ LEGACY FILE - BEING DEPRECATED ⚠️
+ * ⛔ DEPRECATED - DO NOT USE FOR NEW CODE ⛔
  *
- * Este archivo contiene configuraciones hardcodeadas de empresas (arendel, entregalia, lapalma)
- * que están siendo reemplazadas por configuración dinámica basada en tenants.
+ * 🚨 ESTE ARCHIVO ESTÁ COMPLETAMENTE DEPRECADO 🚨
  *
- * NUEVA ARQUITECTURA MULTI-TENANT:
- * - Las ciudades ahora se obtienen dinámicamente desde el backend por tenant
- * - La configuración de ciudades está en: src/utils/glovoCities.js
- * - El servicio de tenant está en: src/services/tenantService.js
+ * Este archivo contiene configuraciones HARDCODEADAS de empresas específicas
+ * (arendel, entregalia, lapalma) que NO deben usarse en un sistema MULTI-TENANT.
  *
- * FUNCIONES DEPRECADAS (ya no se usan en Map.jsx dinámico):
- * - getCities(company) → USAR: getTenantActiveCities() de glovoCities.js
- * - getDefaultCenter(company) → USAR: getDefaultCenterForCities() de glovoCities.js
- * - getFilterCities(company) → USAR: tenantCities dinámico
+ * ❌ PROBLEMAS CON ESTE ARCHIVO:
+ * - Hardcodea nombres de empresas específicas (Arendel, Entregalia, La Palma)
+ * - No es escalable para múltiples tenants
+ * - Viola la arquitectura multi-tenant del sistema
+ * - Requiere modificar código para cada nuevo cliente
  *
- * FUNCIONES TODAVÍA EN USO:
- * - getApiConfig(company) → Todavía se usa para URLs de backend
- * - getStartingPointIds(company) → Usado por Filter component
+ * ✅ NUEVA ARQUITECTURA MULTI-TENANT:
+ * - Las ciudades se obtienen dinámicamente desde el backend por tenant
+ * - Configuración de ciudades: src/utils/glovoCities.js
+ * - Servicio de tenant: src/services/tenantService.js
+ * - Hook de ciudades: src/hooks/useTenantCities.js
  *
- * TODO: Migrar getApiConfig a configuración basada en tenant en lugar de company
+ * ✅ MIGRACIONES COMPLETADAS:
+ * - getCities(company) → getTenantActiveCities() de glovoCities.js
+ * - getDefaultCenter(company) → getDefaultCenterForCities() de glovoCities.js
+ * - getFilterCities(company) → useTenantCities() hook
+ * - Map.jsx → 100% dinámico, no usa companies.js
+ * - Metrics.jsx → Migrado a useTenantCities()
+ *
+ * ⚠️ FUNCIONES LEGACY (mantener solo para compatibilidad):
+ * - getApiConfig(company) → Reemplazar con import.meta.env.VITE_API_URL
+ * - getStartingPointIds(company) → Migrar a backend/tenant configuration
+ *
+ * 🔥 TODO: ELIMINAR ESTE ARCHIVO COMPLETAMENTE
+ * Una vez que getApiConfig y getStartingPointIds estén migrados, este archivo
+ * debe ser ELIMINADO del proyecto.
  */
+
+console.warn(
+  '⛔ DEPRECATED: companies.js está deprecado. Usa useTenantCities() para ciudades dinámicas por tenant.'
+);
 
 import BarcelonaGEOJSON from "/Barcelona/BCN.geo.json?url";
 import IncaGEOJSON from "/Barcelona/INC.geo.json?url";
