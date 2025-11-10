@@ -10,6 +10,7 @@ import {
   clearAuthData,
 } from '../utils/auth';
 import { debugAuthState, autoFixTenantId } from '../utils/debugAuth';
+import { clearActiveCitiesCache } from '../services/tenantService';
 
 /**
  * AuthProvider Component - Multi-Tenant
@@ -37,6 +38,10 @@ const AuthProvider = ({ children }) => {
       const { token, tenantId } = extractAuthParamsFromURL();
 
       if (token) {
+        // 🔥 CRÍTICO: Limpiar cache de ciudades ANTES de guardar nuevo token
+        // Esto previene que un tenant vea las ciudades del tenant anterior
+        clearActiveCitiesCache();
+
         saveAuthData(token, tenantId || 0);
         cleanURLParams();
         debugAuthState();

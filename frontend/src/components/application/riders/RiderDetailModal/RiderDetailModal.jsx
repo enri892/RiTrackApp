@@ -35,7 +35,7 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
     bankData: "",
     fields: {
       id_number: "",
-      date_of_birth: "",
+      birth_date: "",
       operational_phone_number: "",
       iban: "",
     },
@@ -81,10 +81,10 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
         email: riderDetails.email || "",
         phone: riderDetails.phone || "",
         password: "",
-        bankData: riderDetails.bankData || riderDetails.iban || "",
+        bankData: riderDetails.iban || riderDetails.bankData || "",
         fields: {
           id_number: riderDetails.dni || "",
-          date_of_birth: riderDetails.birthDate || "",
+          birth_date: formatters.dateForInput(riderDetails.birthDate) || "",
           operational_phone_number: riderDetails.operationalPhoneNumber || "",
           iban: riderDetails.iban || "",
         },
@@ -124,31 +124,19 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
     return cityId;
   };
 
-  // Unblock rider by assigning all starting points for their city
+  // Unblock rider using the dedicated backend endpoint
   const handleUnblockRider = async (riderId) => {
     try {
-      // Get city ID from rider
-      let riderCityId = riderDetails?.cityId || riderDetails?.startingPoints?.[0]?.cityId;
-
-      // Map old ID to new if needed
-      riderCityId = mapCityId(riderCityId);
-
-      // Get all related IDs
-      const relatedCityIds = getAllRelatedCityIds(riderCityId);
-
-      // Filter starting points for this city
-      const cityStartingPoints = allStartingPoints.filter(
-        (sp) => relatedCityIds.includes(sp.city_id)
-      );
-      const startingPointIds = cityStartingPoints.map((sp) => sp.id);
-
-
-      await ridersApi.updateStartingPoints(riderId, startingPointIds);
+      // Call the dedicated unblock endpoint - backend handles everything automatically:
+      // 1. Gets the rider's cityId
+      // 2. Fetches all starting points for that city from Glovo API
+      // 3. Assigns all starting points to the rider
+      await ridersApi.unblockRider(riderId);
 
       setIsBlocked(false);
       setUpdateMessage({
         type: "success",
-        text: `✅ Rider desbloqueado con ${startingPointIds.length} puntos de inicio asignados`,
+        text: "✅ Rider desbloqueado correctamente",
       });
 
     } catch (error) {
@@ -166,11 +154,11 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
     }
   };
 
-  // Block rider by removing all starting points
+  // Block rider using the dedicated backend endpoint
   const handleBlockRider = async (riderId) => {
     try {
-
-      await ridersApi.updateStartingPoints(riderId, []);
+      // Call the dedicated block endpoint - backend removes all starting points automatically
+      await ridersApi.blockRider(riderId);
 
       setIsBlocked(true);
       setUpdateMessage({
@@ -205,13 +193,18 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
       setRiderDetails(data);
 
       // Extract starting points and cities from response
-      if (data.startingPoints) {
+      if (data.startingPoints && data.startingPoints.length > 0) {
         const startingPointIds = data.startingPoints.map(sp => sp.id);
         setOriginalStartingPoints(startingPointIds);
 
-        // Extract all available starting points if provided
-        // Otherwise we'll need to fetch them separately
-        setAllStartingPoints(data.availableStartingPoints || data.startingPoints || []);
+        // Convertir startingPoints a formato compatible con allStartingPoints
+        const formattedStartingPoints = data.startingPoints.map(sp => ({
+          id: sp.id,
+          name: sp.name,
+          city_id: sp.cityId
+        }));
+
+        setAllStartingPoints(formattedStartingPoints);
       }
 
       // Extract cities if provided
@@ -337,10 +330,10 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
 
       // Fecha de nacimiento
       if (
-        editFormData.fields.date_of_birth &&
-        editFormData.fields.date_of_birth !== riderDetails.birthDate
+        editFormData.fields.birth_date &&
+        editFormData.fields.birth_date !== formatters.dateForInput(riderDetails.birthDate)
       ) {
-        updatePayload.fields.date_of_birth = editFormData.fields.date_of_birth;
+        updatePayload.fields.birth_date = editFormData.fields.birth_date;
       }
 
       // Teléfono operativo
@@ -483,10 +476,10 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
         email: riderDetails.email || "",
         phone: riderDetails.phone || "",
         password: "",
-        bankData: riderDetails.bankData || "",
+        bankData: riderDetails.iban || riderDetails.bankData || "",
         fields: {
           id_number: riderDetails.dni || "",
-          date_of_birth: riderDetails.birthDate || "",
+          birth_date: formatters.dateForInput(riderDetails.birthDate) || "",
           operational_phone_number: riderDetails.operationalPhoneNumber || "",
           iban: riderDetails.iban || "",
         },
@@ -613,7 +606,7 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
                       { label: "DNI", value: riderDetails.dni },
                       { label: "Ciudad", value: riderDetails.addressCity },
                       { label: "Fecha de Nacimiento", value: riderDetails.birthDate, formatter: formatters.date },
-                      { label: "IBAN", value: riderDetails.bankData },
+                      { label: "IBAN", value: riderDetails.iban || riderDetails.bankData },
                       { label: "Glovo ID", value: riderDetails.glovoId },
                       { label: "Teléfono", value: riderDetails.phone },
                     ]}
@@ -700,9 +693,9 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
                         },
                         {
                           label: "Fecha de Nacimiento",
-                          name: "fields.date_of_birth",
+                          name: "fields.birth_date",
                           type: "date",
-                          value: editFormData.fields.date_of_birth,
+                          value: editFormData.fields.birth_date,
                         },
                         {
                           label: "IBAN",

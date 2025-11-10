@@ -4,6 +4,8 @@
  * Maneja la recepción y validación de tokens JWT desde HargosWeb
  */
 
+import { clearActiveCitiesCache } from '../services/tenantService';
+
 const TOKEN_KEY = 'ritrack_jwt';
 const TENANT_ID_KEY = 'ritrack_tenant_id';
 
@@ -32,10 +34,15 @@ export const getTenantId = () => {
 
 /**
  * Limpia los datos de autenticación
+ * IMPORTANTE: También limpia el cache de ciudades para evitar problemas multitenant
  */
 export const clearAuthData = () => {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(TENANT_ID_KEY);
+
+  // 🔥 CRÍTICO: Limpiar cache de ciudades al hacer logout
+  // Evita que un tenant vea las ciudades de otro tenant
+  clearActiveCitiesCache();
 };
 
 /**

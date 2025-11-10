@@ -338,6 +338,22 @@ export const ridersApi = {
    */
   updateVehicles: (riderId, vehicleTypeIds) =>
     apiClient.put(`/api/v1/riders/${riderId}/vehicles`, { vehicle_type_ids: vehicleTypeIds }),
+
+  /**
+   * Block rider by removing all starting points
+   * @param {number} riderId - Rider ID
+   * @returns {Promise<Object>}
+   */
+  blockRider: (riderId) =>
+    apiClient.post(`/api/v1/riders/${riderId}/block`),
+
+  /**
+   * Unblock rider by assigning all starting points of their city
+   * @param {number} riderId - Rider ID
+   * @returns {Promise<Object>}
+   */
+  unblockRider: (riderId) =>
+    apiClient.post(`/api/v1/riders/${riderId}/unblock`),
 };
 
 export const riderLocationsApi = {

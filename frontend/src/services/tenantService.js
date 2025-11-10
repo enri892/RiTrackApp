@@ -19,21 +19,31 @@ export const getTenantConfig = async () => {
  * Get active city IDs for the current tenant
  *
  * Strategy:
- * 1. First try to get from localStorage (cached during onboarding)
- * 2. If not in cache, fetch from backend
- * 3. If both fail, return empty array
+ * 1. ALWAYS fetch from backend to ensure tenant isolation
+ * 2. Cache the result for performance (will be cleared on tenant change)
+ * 3. If backend fails, return empty array
  *
  * @returns {Promise<number[]>} Array of active city IDs
  */
 export const getActiveCityIds = async () => {
   try {
-    // 1. Try to get from localStorage (cached)
+    // 🔥 CRÍTICO: SIEMPRE obtener desde el backend para evitar problemas multitenant
+    // El cache se usa solo como respaldo temporal, pero se limpia al cambiar de tenant
+    const config = await getTenantConfig();
+
+    if (config.activeCityIds && Array.isArray(config.activeCityIds)) {
+      // Cache for future calls (se limpiará al cambiar de tenant)
+      cacheActiveCities(config.activeCityIds);
+      return config.activeCityIds;
+    }
+
+    // Si el backend no devuelve ciudades, intentar usar cache como último recurso
     const stored = localStorage.getItem('tenant_active_cities');
     if (stored) {
       try {
         const cityIds = JSON.parse(stored);
-        // ⚡ IMPORTANTE: Solo usar cache si tiene ciudades, sino ir al backend
         if (cityIds && Array.isArray(cityIds) && cityIds.length > 0) {
+          console.warn('[TenantService] Usando cache de ciudades (backend no retornó datos)');
           return cityIds;
         }
       } catch (e) {
@@ -41,24 +51,11 @@ export const getActiveCityIds = async () => {
       }
     }
 
-    // 2. Fetch from backend if not cached or cache is empty
-    try {
-      const config = await getTenantConfig();
-
-      if (config.activeCityIds && Array.isArray(config.activeCityIds)) {
-        // Cache for future calls
-        cacheActiveCities(config.activeCityIds);
-        return config.activeCityIds;
-      }
-    } catch (backendError) {
-      console.error('[TenantService] Error fetching cities from backend:', backendError);
-    }
-
-    // 3. Return empty array if nothing found
+    // Return empty array if nothing found
     return [];
 
   } catch (error) {
-    console.error('[TenantService] Unexpected error in getActiveCityIds:', error);
+    console.error('[TenantService] Error in getActiveCityIds:', error);
     return [];
   }
 };
