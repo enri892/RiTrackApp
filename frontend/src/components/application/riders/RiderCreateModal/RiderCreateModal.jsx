@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './RiderCreateModal.css';
 import SuccessModal from '../../success/SuccessModal';
-import { VEHICLE_TYPES, VALIDATION_RULES, getAllRelatedCityIds } from '../../../../utils/constants';
+import { VEHICLE_TYPES, VALIDATION_RULES } from '../../../../utils/constants';
 import { ridersApi } from '../../../../services/api';
 import { getTenantSettings } from '../../../../services/tenantService';
 import { ALL_GLOVO_CITIES_RAW } from '../../../../utils/glovoCities';
@@ -33,11 +33,9 @@ function RiderCreateModal({ isOpen, onClose }) {
 
         // Contrato
         contract: {
-            contractId: '',
             jobTitle: 'RIDER',
             cityId: '',
-            vehicleType: '',
-            timeZone: 'Europe/Madrid'
+            vehicleType: ''
         },
 
         // Arrays
@@ -87,17 +85,6 @@ function RiderCreateModal({ isOpen, onClose }) {
                 // Por ahora usamos una lista vacía hasta implementar el endpoint
                 setAllStartingPoints([]);
 
-                // Pre-llenar el contract ID si está disponible
-                if (settings.contractId) {
-                    setFormData(prev => ({
-                        ...prev,
-                        contract: {
-                            ...prev.contract,
-                            contractId: settings.contractId
-                        }
-                    }));
-                }
-
             } catch (err) {
                 console.error('Error loading tenant settings:', err);
                 setError('Error al cargar la configuración del tenant. Por favor, intente nuevamente.');
@@ -127,26 +114,16 @@ const handleChange = (field, value) => {
         }
     }
 
+    // Ciudad: solo actualizar el cityId, sin relación con starting points
     if (field === "contract.cityId") {
-        // Cuando se selecciona una ciudad, seleccionar TODOS los starting points de esa ciudad
-        // Usar el mapeo de IDs para soportar zone_id y city_id de Glovo
-        const relatedCityIds = getAllRelatedCityIds(parseInt(value));
-
-        const cityStartingPoints = allStartingPoints
-            .filter(sp => relatedCityIds.includes(sp.city_id))
-            .map(sp => sp.id);
-
-        // Actualizar el formulario con la nueva ciudad Y todos sus starting points
         setFormData(prev => ({
             ...prev,
             contract: {
                 ...prev.contract,
                 cityId: value
-            },
-            startingPointIds: cityStartingPoints // Seleccionar todos automáticamente
+            }
         }));
-
-        return; // Importante: return para no ejecutar el código de abajo
+        return;
     }
     
     if (field.includes('.')) {
@@ -253,18 +230,11 @@ const handleChange = (field, value) => {
 
                 // Contrato (requerido)
                 contract: {
-                    // contractId opcional - se usará el default del backend si no se proporciona
-                    ...(formData.contract.contractId && {
-                        contractId: parseInt(formData.contract.contractId)
-                    }),
-                    // startAt se genera automáticamente en el backend
+                    // startAt y contractId se generan automáticamente en el backend
                     jobTitle: formData.contract.jobTitle || "RIDER",
                     cityId: parseInt(formData.contract.cityId),
                     ...(formData.contract.vehicleType && formData.contract.vehicleType.trim() && {
                         vehicleType: formData.contract.vehicleType
-                    }),
-                    ...(formData.contract.timeZone && {
-                        timeZone: formData.contract.timeZone
                     })
                 },
 
@@ -341,11 +311,9 @@ const handleChange = (field, value) => {
             bankData: '',
             cityId: '',
             contract: {
-                contractId: '',
                 jobTitle: 'RIDER',
                 cityId: '',
-                vehicleType: '',
-                timeZone: 'Europe/Madrid'
+                vehicleType: ''
             },
             vehicleTypeIds: [],
             startingPointIds: [],
@@ -424,7 +392,7 @@ const handleChange = (field, value) => {
                             className={activeTab === 'vehicles' ? 'active' : ''}
                             onClick={() => setActiveTab('vehicles')}
                         >
-                            Vehículos y Puntos de Inicio
+                            Vehículos
                         </button>
                     </div>
 
@@ -557,18 +525,7 @@ const handleChange = (field, value) => {
                     </small>
                 )}
             </div>
-            
-            <div className="form-group">
-                <label>ID del Contrato <span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
-                <input
-                    type="number"
-                    value={formData.contract.contractId}
-                    onChange={(e) => handleChange('contract.contractId', e.target.value)}
-                    placeholder={tenantSettings?.contractId ? `${tenantSettings.contractId} (por defecto)` : "Automático"}
-                />
-                <small>Se usará el valor por defecto del tenant si no se especifica</small>
-            </div>
-            
+
             <div className="form-group">
                 <label>Puesto / Job Title</label>
                 <input
@@ -578,126 +535,6 @@ const handleChange = (field, value) => {
                     placeholder="RIDER"
                 />
             </div>
-            
-            <div className="form-group">
-                <label>Zona Horaria</label>
-                <select
-                    value={formData.contract.timeZone}
-                    onChange={(e) => handleChange('contract.timeZone', e.target.value)}
-                >
-                    <option value="Europe/Madrid">Madrid</option>
-                    <option value="Europe/London">Londres</option>
-                    <option value="Europe/Paris">París</option>
-                </select>
-            </div>
-
-            {/* PUNTOS DE INICIO - OCUPA TODO EL ANCHO Y ALTO NECESARIO */}
-<div className="form-group" style={{ gridColumn: '1 / -1' }}>
-    {!formData.contract.cityId ? (
-        <p className='selection-city-before'>
-            Seleccione una ciudad de contrato para escoger sus puntos de inicio.
-        </p>
-    ) : (
-        <>
-            <label style={{ 
-                fontSize: '15px', 
-                fontWeight: '600', 
-                color: '#cccccc',
-                marginBottom: '10px',
-                display: 'block'
-            }}>
-                Puntos de Inicio
-            </label>
-            
-            <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
-                gap: '8px',
-                padding: '15px',
-                backgroundColor: '#0f0f0f',
-                border: '1px solid #333333',
-                borderRadius: '6px',
-                minHeight: '120px'
-                /* Sin maxHeight ni overflow */
-            }}>
-                {(() => {
-                    // Usar mapeo de IDs para soportar zone_id y city_id de Glovo
-                    const relatedCityIds = getAllRelatedCityIds(parseInt(formData.contract.cityId));
-                    return getStartingPointIds(company)
-                        .filter(sp => relatedCityIds.includes(sp.city_id))
-                        .map(sp => (
-                        <label
-                            key={sp.id}
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                padding: '8px 12px',
-                                backgroundColor: formData.startingPointIds.includes(sp.id)
-                                    ? '#262626' : '#0f0f0f',
-                                borderRadius: '4px',
-                                border: formData.startingPointIds.includes(sp.id)
-                                    ? '1px solid #555555' : '1px solid #333333',
-                                color: formData.startingPointIds.includes(sp.id)
-                                    ? '#ffffff' : '#cccccc',
-                                height: 'fit-content',
-                                cursor: 'pointer'
-                            }}
-                            onMouseEnter={(e) => {
-                                if (!formData.startingPointIds.includes(sp.id)) {
-                                    e.currentTarget.style.backgroundColor = '#1a1a1a';
-                                }
-                            }}
-                            onMouseLeave={(e) => {
-                                if (!formData.startingPointIds.includes(sp.id)) {
-                                    e.currentTarget.style.backgroundColor = '#0f0f0f';
-                                }
-                            }}
-                        >
-                            <input
-                                type="checkbox"
-                                value={sp.id}
-                                checked={formData.startingPointIds.includes(sp.id)}
-                                onChange={(e) => {
-                                    const id = parseInt(e.target.value);
-                                    if (e.target.checked) {
-                                        handleChange('startingPointIds', [...formData.startingPointIds, id]);
-                                    } else {
-                                        handleChange('startingPointIds', formData.startingPointIds.filter(i => i !== id));
-                                    }
-                                }}
-                                style={{
-                                    marginRight: '8px',
-                                    width: '16px',
-                                    height: '16px',
-                                    accentColor: '#666666',
-                                    cursor: 'pointer'
-                                }}
-                            />
-                            <span style={{
-                                fontSize: '13px',
-                                fontWeight: formData.startingPointIds.includes(sp.id) ? '500' : '400',
-                                whiteSpace: 'nowrap'
-                            }}>
-                                {sp.name}
-                            </span>
-                        </label>
-                    ));
-                })()}
-            </div>
-            
-            <small style={{ 
-                display: 'block',
-                marginTop: '8px',
-                color: formData.startingPointIds.length === 0 ? '#ff6b6b' : '#51cf66'
-            }}>
-                {formData.startingPointIds.length === 0 
-                    ? 'Seleccione al menos un punto de inicio para que el rider pueda trabajar'
-                    : ` ${formData.startingPointIds.length} punto(s) seleccionado(s)`
-                }
-            </small>
-        </>
-    )}
-</div>
         </div>
     </div>
 )}
@@ -744,25 +581,37 @@ const handleChange = (field, value) => {
                         <div className="form-section">
                             <h3>Vehículos</h3>
 
-                            <div className="form-group">
-                                <label>Tipos de Vehículo Permitidos</label>
-                                <div className="checkbox-group">
-                                    {vehicleTypes.map(vehicle => (
-                                        <label key={vehicle.id} className="checkbox-label"
-                                            style={{ display: 'flex', alignItems: 'center', fontSize: 17 }}
-                                        >
-                                            <input
-                                                style={{ marginRight: 5 }}
-                                                type="checkbox"
-                                                checked={formData.vehicleTypeIds.includes(vehicle.id)}
-                                                onChange={() => handleVehicleTypeChange(vehicle.id)}
-                                            />
-                                            {vehicle.name}
-                                        </label>
-                                    ))}
+                            {loadingSettings ? (
+                                <div style={{ textAlign: 'center', padding: '20px', color: '#999' }}>
+                                    Cargando vehículos disponibles...
                                 </div>
-                                <small>Por defecto: [5, 1, 3, 2] - Electric Bicycle, Bicycle, Motorbike, Car</small>
-                            </div>
+                            ) : (
+                                <div className="form-group">
+                                    <label>Tipos de Vehículo Permitidos</label>
+                                    {VEHICLE_TYPES && VEHICLE_TYPES.length > 0 ? (
+                                        <div className="checkbox-group">
+                                            {VEHICLE_TYPES.map(vehicle => (
+                                                <label key={vehicle.id} className="checkbox-label"
+                                                    style={{ display: 'flex', alignItems: 'center', fontSize: 17 }}
+                                                >
+                                                    <input
+                                                        style={{ marginRight: 5 }}
+                                                        type="checkbox"
+                                                        checked={formData.vehicleTypeIds.includes(vehicle.id)}
+                                                        onChange={() => handleVehicleTypeChange(vehicle.id)}
+                                                    />
+                                                    {vehicle.name}
+                                                </label>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <p style={{ color: '#ff6b6b' }}>
+                                            No hay tipos de vehículo configurados para este tenant.
+                                        </p>
+                                    )}
+                                    <small>Seleccione los tipos de vehículo que el rider podrá usar</small>
+                                </div>
+                            )}
                         </div>
                     )}
                     {/* Botones */}
