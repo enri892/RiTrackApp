@@ -25,7 +25,6 @@ const TenantSelector = () => {
   const loadTenants = () => {
     const jwt = getJWT();
     if (!jwt) {
-      console.error('[TenantSelector] No JWT found');
       setLoading(false);
       return;
     }

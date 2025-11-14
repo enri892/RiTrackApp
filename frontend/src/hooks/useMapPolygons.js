@@ -80,7 +80,6 @@ export const useMapPolygons = (tenantCities) => {
         setActivePolygon(allPolygons);
       }
     } catch (error) {
-      console.error('Error cargando polígonos de ciudad:', error);
     }
   };
 
@@ -117,7 +116,6 @@ export const useMapPolygons = (tenantCities) => {
             });
           }
         } catch (error) {
-          console.error(`Error cargando polígono para ${button.name}:`, error);
         }
       }
     }

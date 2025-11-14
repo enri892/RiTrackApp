@@ -52,6 +52,7 @@ html, body {
   border-bottom: 1px solid #404040;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
   transition: width 0.15s ease-out;
+  padding: 0 15px;
 }
 
 /* Transición suave para botones de ciudad en desktop */
@@ -945,8 +946,50 @@ html, body {
   }
 }
 
-/* Ajustes para pantallas pequeñas */
+/* Ajustes para pantallas pequeñas (MÓVILES) */
+@media (max-width: 768px) {
+  /* Logo RiTrack OCULTO en móviles */
+  .ritrack-logo-responsive {
+    display: none !important;
+  }
+
+  /* Icono de leyenda OCULTO en móviles */
+  .city-legend-icon {
+    display: none !important;
+  }
+
+  /* Botones centrados - SIN espacio para logo */
+  .city-buttons-container {
+    justify-content: center !important;
+    padding: 12px !important;
+  }
+
+  /* Botón TODAS - más compacto en móviles */
+  .city-button:first-child {
+    flex: 0 0 auto !important;
+    min-width: 70px !important;
+    padding: 6px 14px !important;
+    font-size: 13px !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  /* Todos los botones más compactos en móviles */
+  .city-button:not(:first-child) {
+    min-width: 60px !important;
+    padding: 6px 12px !important;
+    font-size: 13px !important;
+  }
+}
+
+/* Ajustes para pantallas MUY pequeñas */
 @media (max-width: 500px) {
+  .city-button {
+    min-width: 55px !important;
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+  }
+
   .city-button:not(:first-child) {
     flex: 0 0 calc(50% - 10px) !important;
   }
@@ -1018,7 +1061,7 @@ html, body {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 1002;
+  z-index: 10000;
   padding: 10px 20px;
   background: linear-gradient(135deg, #495057 0%, #343a40 100%);
   color: white;
@@ -1063,6 +1106,21 @@ html, body {
 
 .resize-reset-bottom {
   top: 20px;
+}
+
+/* Ajustes específicos para móvil */
+@media (max-width: 768px) {
+  .resize-reset-top {
+    position: fixed !important;
+    top: 15% !important; /* Mucho más arriba */
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 10001 !important;
+  }
+
+  .resize-reset-bottom {
+    top: 8px !important; /* Bajarlo un poquito */
+  }
 }
 
 @keyframes pulse-button-gray {
@@ -1517,4 +1575,190 @@ html, body {
 .company-indicator {
   color: #3b82f6;
   font-weight: bold;
+}
+
+/* ========================================
+   LEYENDA DE CIUDADES - ICONO Y TOOLTIP
+   ======================================== */
+
+/* Contenedor del icono de información */
+.city-legend-icon {
+  position: absolute;
+  right: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: help;
+  padding: 8px 12px;
+}
+
+/* Icono de información */
+.info-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: rgba(128, 128, 128, 0.7);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: bold;
+  font-style: normal;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.city-legend-icon:hover .info-icon {
+  transform: scale(1.15);
+  background-color: rgba(128, 128, 128, 0.85);
+}
+
+/* Tooltip de leyenda */
+.city-legend-tooltip {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  background: linear-gradient(135deg, #2d2d2d 0%, #1f1f1f 100%);
+  border: 1px solid #404040;
+  border-radius: 8px;
+  padding: 12px;
+  min-width: 200px;
+  max-width: 280px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  z-index: 10000;
+  animation: tooltipFadeIn 0.2s ease-out;
+}
+
+/* Título de la leyenda */
+.legend-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #404040;
+  text-align: center;
+  font-family: "Montserrat", sans-serif;
+}
+
+/* Item individual de la leyenda */
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+  border-radius: 4px;
+  transition: background-color 0.15s ease;
+}
+
+.legend-item:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.legend-item:last-child {
+  margin-bottom: 0;
+}
+
+/* Código de ciudad en la leyenda */
+.legend-code {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6c757d;
+  min-width: 40px;
+  padding: 3px 8px;
+  background: rgba(108, 117, 125, 0.15);
+  border-radius: 4px;
+  text-align: center;
+  font-family: "Montserrat", sans-serif;
+}
+
+/* Separador entre código y nombre */
+.legend-separator {
+  color: #666;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* Nombre de ciudad en la leyenda */
+.legend-name {
+  font-size: 12px;
+  font-weight: 400;
+  color: #d0d0d0;
+  font-family: "Montserrat", sans-serif;
+  flex: 1;
+}
+
+/* Animación de entrada del tooltip */
+@keyframes tooltipFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ========================================
+   RESPONSIVIDAD PARA LEYENDA
+   ======================================== */
+
+/* En responsive (móviles y tablets) */
+@media (max-width: 1683px) {
+  .city-legend-tooltip {
+    right: 10px;
+    left: auto;
+    max-width: calc(100vw - 40px);
+    min-width: 180px;
+  }
+
+  .legend-title {
+    font-size: 12px;
+  }
+
+  .legend-code {
+    font-size: 11px;
+    min-width: 35px;
+    padding: 2px 6px;
+  }
+
+  .legend-name {
+    font-size: 11px;
+  }
+
+  .info-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+  }
+}
+
+/* Para pantallas muy pequeñas */
+@media (max-width: 480px) {
+  .city-legend-tooltip {
+    max-width: calc(100vw - 30px);
+    padding: 10px;
+  }
+
+  .legend-title {
+    font-size: 11px;
+    margin-bottom: 8px;
+  }
+
+  .legend-item {
+    padding: 5px 6px;
+    gap: 6px;
+  }
+
+  .legend-code {
+    font-size: 10px;
+    min-width: 32px;
+  }
+
+  .legend-name {
+    font-size: 10px;
+  }
 }

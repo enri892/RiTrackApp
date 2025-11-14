@@ -46,7 +46,6 @@ export const useRouteCalculation = (mapRef, riderDetailsCache, setRiderDetailsCa
 
       return null;
     } catch (error) {
-      console.error('Error geocodificando dirección:', error);
       return null;
     }
   };
@@ -99,7 +98,6 @@ export const useRouteCalculation = (mapRef, riderDetailsCache, setRiderDetailsCa
         }
       }
     } catch (error) {
-      console.error('Error calculando ruta:', error);
     } finally {
       setLoadingRoute(false);
     }
@@ -163,7 +161,6 @@ export const useRouteCalculation = (mapRef, riderDetailsCache, setRiderDetailsCa
 
       await processRiderRoute(riderDetails);
     } catch (error) {
-      console.error('Error obteniendo detalles del rider:', error);
       setLoadingRoute(false);
     }
   };

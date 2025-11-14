@@ -20,7 +20,6 @@ const decodeJWT = (token) => {
     );
     return JSON.parse(jsonPayload);
   } catch (error) {
-    console.error('[TenantUtils] Error decoding JWT:', error);
     return null;
   }
 };

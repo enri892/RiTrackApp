@@ -8,20 +8,27 @@ import L from "leaflet";
  * Crea un icono de vehículo para un rider
  * @param {Object} rider - Datos del rider
  * @param {Object} selectedRiderForRoute - Rider seleccionado para mostrar ruta
+ * @param {Function} getColorFn - Función para obtener colores personalizados por estado
  * @returns {L.DivIcon} Icono de Leaflet
  */
-export const createVehicleIcon = (rider, selectedRiderForRoute = null) => {
+export const createVehicleIcon = (rider, selectedRiderForRoute = null, getColorFn = null) => {
   const hasDelivery = rider.hasActiveDelivery;
   const isSelectedForRoute =
     selectedRiderForRoute?.employeeId === rider.employeeId;
 
+  // Usar colores personalizados si se proporciona la función, sino usar defaults
   let activeColor;
-  if (rider.status === "working") {
-    activeColor = "#69d338ff";
-  } else if (rider.status === "late") {
-    activeColor = "#f02525ff";
+  if (getColorFn) {
+    activeColor = getColorFn(rider.status);
   } else {
-    activeColor = "#e5ff00ff";
+    // Colores por defecto (fallback)
+    if (rider.status === "working") {
+      activeColor = "#69d338ff";
+    } else if (rider.status === "late") {
+      activeColor = "#f02525ff";
+    } else {
+      activeColor = "#e5ff00ff";
+    }
   }
 
   const shadowEffect = isSelectedForRoute

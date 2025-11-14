@@ -28,7 +28,6 @@ const ProtectedRoute = ({ children }) => {
       // 1. Verificar que hay JWT
       const jwt = getJWT();
       if (!jwt) {
-        console.error('[ProtectedRoute] No JWT found');
         clearAuthData();
         window.location.href = 'http://localhost:3000/dashboard/applications';
         return;
@@ -37,7 +36,6 @@ const ProtectedRoute = ({ children }) => {
       // 2. Verificar que hay tenantId seleccionado
       const tenantId = getTenantId();
       if (!tenantId) {
-        console.error('[ProtectedRoute] No tenantId found, redirecting to tenant selector');
         navigate('/select-tenant', { replace: true });
         setLoading(false);
         return;
@@ -53,7 +51,6 @@ const ProtectedRoute = ({ children }) => {
       });
 
       if (!response.ok) {
-        console.error('[ProtectedRoute] Error verificando onboarding:', response.status);
         if (response.status === 401 || response.status === 403) {
           // Token inválido, limpiar y redirigir a HargosWeb
           clearAuthData();
@@ -78,7 +75,6 @@ const ProtectedRoute = ({ children }) => {
       setLoading(false);
 
     } catch (error) {
-      console.error('[ProtectedRoute] Error verificando acceso:', error);
       navigate('/onboarding', { replace: true });
       setLoading(false);
     }

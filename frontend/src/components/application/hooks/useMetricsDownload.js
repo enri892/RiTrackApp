@@ -143,7 +143,6 @@ export const useMetricsDownload = (apiUrl) => {
 
       return true;
     } catch (error) {
-      console.error("Error descargando métricas diarias:", error);
       setDownloadProgress({
         current: 0,
         total: 0,
@@ -269,7 +268,6 @@ export const useMetricsDownload = (apiUrl) => {
 
       return true;
     } catch (error) {
-      console.error("Error descargando métricas semanales:", error);
       setDownloadProgress({
         current: 0,
         total: 0,

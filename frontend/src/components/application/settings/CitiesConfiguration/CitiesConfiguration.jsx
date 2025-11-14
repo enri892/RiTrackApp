@@ -28,13 +28,8 @@ const CitiesConfiguration = ({ onClose }) => {
     try {
       setLoadingInitial(true);
       setError(null);
-
-      console.log('📊 [CitiesConfiguration] Loading tenant settings...');
-
       // Obtener la configuración actual usando el nuevo endpoint REST
       const settings = await getTenantSettings();
-      console.log('✅ [CitiesConfiguration] Settings loaded:', settings);
-
       // Obtener ciudades disponibles desde el archivo local
       const citiesArray = Object.values(ALL_GLOVO_CITIES_RAW).map(city => ({
         id: city.id,
@@ -49,11 +44,8 @@ const CitiesConfiguration = ({ onClose }) => {
       const activeCityIds = settings.activeCityIds || [];
       setSelectedCities(activeCityIds);
       setInitialCities(activeCityIds);
-
-      console.log(`✅ [CitiesConfiguration] Loaded ${activeCityIds.length} active cities`);
       setLoadingInitial(false);
     } catch (err) {
-      console.error('[CitiesConfiguration] Error cargando configuración:', err);
       const errorMessage = await handleApiError(err);
       setError(errorMessage);
       setLoadingInitial(false);
@@ -67,7 +59,7 @@ const CitiesConfiguration = ({ onClose }) => {
       }
 
       if (prev.length >= 10) {
-        alert('⚠️ Límite alcanzado: Solo puedes seleccionar hasta 10 ciudades.\n\nSi necesitas monitorear más ciudades, por favor contacta con soporte.');
+        alert('⚠️ Límite alcanzado: Solo puedes seleccionar hasta 10 ciudades.\n\nSi necesitas monitorear más ciudades, por favor contacta con soporte: soporte@hargos.es');
         return prev;
       }
 
@@ -90,15 +82,10 @@ const CitiesConfiguration = ({ onClose }) => {
     setSuccess(null);
 
     try {
-      console.log('💾 [CitiesConfiguration] Updating cities:', selectedCities);
-
       // Usar el nuevo endpoint REST PATCH - solo enviamos las ciudades
       await updateTenantSettings({
         activeCityIds: selectedCities
       });
-
-      console.log('✅ [CitiesConfiguration] Cities updated successfully');
-
       // Actualizar el cache de ciudades activas
       cacheActiveCities(selectedCities);
 
@@ -106,8 +93,6 @@ const CitiesConfiguration = ({ onClose }) => {
       window.dispatchEvent(new CustomEvent('tenantCitiesUpdated', {
         detail: { cityIds: selectedCities }
       }));
-      console.log('📢 [CitiesConfiguration] Evento tenantCitiesUpdated disparado');
-
       setSuccess('Ciudades actualizadas correctamente. Los cambios se aplicarán inmediatamente.');
       setInitialCities(selectedCities);
 
@@ -119,7 +104,6 @@ const CitiesConfiguration = ({ onClose }) => {
       }, 1500);
 
     } catch (err) {
-      console.error('[CitiesConfiguration] Error actualizando ciudades:', err);
       const errorMessage = await handleApiError(err);
       setError(errorMessage);
     } finally {
@@ -177,6 +161,21 @@ const CitiesConfiguration = ({ onClose }) => {
         <p className="text-xs sm:text-sm" style={{ color: '#888888' }}>
           Selecciona las ciudades que deseas monitorear (máximo 10 ciudades)
         </p>
+
+        {/* Mensaje de advertencia para consultar con supervisor */}
+        <div
+          className="mt-3 p-3 rounded-lg text-xs sm:text-sm flex items-start gap-2"
+          style={{
+            background: '#422006',
+            border: '1px solid #78350f',
+            color: '#fbbf24'
+          }}
+        >
+          <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+          <span className="font-medium">
+            ⚠️ Por favor, consultar con un supervisor antes de realizar cambios en las ciudades activas
+          </span>
+        </div>
       </div>
 
       {/* Ciudades Seleccionadas - Badges Horizontales con botón X */}
@@ -342,7 +341,7 @@ const CitiesConfiguration = ({ onClose }) => {
                 <line x1="12" y1="9" x2="12" y2="13"/>
                 <line x1="12" y1="17" x2="12.01" y2="17"/>
               </svg>
-              <span>Has alcanzado el límite de 10 ciudades. Si necesitas monitorear más ciudades, contacta con soporte.</span>
+              <span>Has alcanzado el límite de 10 ciudades. Si necesitas monitorear más ciudades, contacta con soporte: <a href="mailto:soporte@hargos.es" style={{ fontWeight: '600', textDecoration: 'underline' }}>soporte@hargos.es</a></span>
             </div>
           )}
 

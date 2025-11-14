@@ -10,10 +10,11 @@ import RidersGrid from "../../riders/RidersGrid";
 import RiderDetailModal from "../../riders/RiderDetailModal";
 import SlidingMenu from "../../layout/SlidingMenu";
 import RiderCreateModal from "../../riders/RiderCreateModal";
-import Metrics from "../../metrics/Metrics";
+import { Metrics } from "../../metrics";
 import ImportMetricsModal from "../../metrics/Import";
 import ConfigurationModal from "../../settings/ConfigurationModal/ConfigurationModal";
-import { useRidersFilter } from "../../hooks";
+import HelpModal from "../../layout/HelpModal/HelpModal";
+import useRidersFilter from "./hooks/useRidersFilter";
 import { ridersApi, API_URL } from "../../../../services/api";
 import { getJWT, getTenantId } from "../../../../utils/auth";
 import { extractTenantsFromJWT } from "../../../../utils/tenantUtils";
@@ -53,7 +54,6 @@ function Filter() {
         setTenantCities(cities);
       }
     } catch (error) {
-      console.error('Error cargando ciudades del tenant:', error);
       setTenantCities([]);
     }
   };
@@ -89,6 +89,7 @@ function Filter() {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [showMetricsModal, setShowMetricsModal] = useState(false);
   const [showConfigModal, setShowConfigModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
   const [shouldSearchFromMap, setShouldSearchFromMap] = useState(false);
 
   // ✅ Effect para escuchar eventos del mapa
@@ -128,7 +129,6 @@ function Filter() {
     try {
       await updateSingleRider(riderId);
     } catch (error) {
-      console.error('[Filter] Error refreshing rider:', error);
     }
   };
 
@@ -229,7 +229,7 @@ function Filter() {
         setShowMetricsModal(true);
         break;
       case "help":
-        // Aquí puedes abrir documentación o modal de ayuda
+        setShowHelpModal(true);
         break;
       case "logout":
         await handleLogout();
@@ -258,12 +258,10 @@ function Filter() {
         // Redirigir al login
         window.location.href = "/app-management";
       } else {
-        console.error("❌ Error en logout:", response.status);
         // Incluso si falla, redirigir al login por seguridad
         window.location.href = "/app-management";
       }
     } catch (error) {
-      console.error("💥 Error de conexión en logout:", error);
       // En caso de error, redirigir al login de todas formas
       window.location.href = "/app-management";
     }
@@ -303,62 +301,21 @@ function Filter() {
   };
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        backgroundColor: "2d2d2d",
-        color: "#333",
-        overflow: "hidden",
-      }}
-    >
+    <div className="filter-main-container">
       {/* ✅ HEADER: RiTrack + Nombre de la Empresa */}
-      <div className="ritrack-filter-header" style={{
-        flexShrink: 0,
-        height: "60px",
-        padding: "0 20px",
-        backgroundColor: "#667eea",
-        display: "flex",
-        alignItems: "center",
-        gap: "1rem",
-        boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
-        zIndex: 11,
-      }}>
-        <div style={{
-          fontSize: "1.3rem",
-          fontWeight: "bold",
-          color: "white",
-        }}>
-          🏍️ RiTrack
+      <div className="ritrack-filter-header filter-header">
+        <div className="filter-header-logo">
+          RiTrack
         </div>
         {currentTenant && (
-          <div style={{
-            padding: "0.3rem 0.7rem",
-            backgroundColor: "rgba(255, 255, 255, 0.25)",
-            borderRadius: "0.375rem",
-            fontSize: "0.8rem",
-            fontWeight: "600",
-            color: "white",
-            textTransform: "uppercase",
-            letterSpacing: "0.5px",
-          }}>
+          <div className="filter-header-tenant">
             {currentTenant.orgShortName}
           </div>
         )}
       </div>
 
       {/* 🔑 SEARCH BAR COMPLETAMENTE FIJO */}
-      <div
-        style={{
-          flexShrink: 0,
-          padding: "20px",
-          backgroundColor: "#2d2d2d",
-          borderBottom: "1px solid #838383ff",
-          boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
-          zIndex: 10,
-        }}
-      >
+      <div className="filter-searchbar-container">
         {/* ✅ Barra de búsqueda rápida */}
         <div id="optionHorizontal">
           <div className="buscadorDiv">
@@ -398,14 +355,7 @@ function Filter() {
                 name="employeeIdOnly"
                 value={idrider}
                 onChange={(e) => setIdRider(e.target.value)}
-                style={{
-                  background: "#2d2d2d",
-                  color: "#ffffffb9",
-                  border: "1px solid #7c7c7cff",
-                  padding: "8px 12px",
-                  borderRadius: "4px",
-                  outline: "none",
-                }}
+                className="filter-search-input"
               />
               <button onClick={handleQuickSearch}>
                 <svg
@@ -441,7 +391,7 @@ function Filter() {
           <div>
             <button type="button" onClick={toggleForm}>
               <svg
-                style={{ display: formVisible ? "none" : "block" }}
+                className={formVisible ? "filter-toggle-icon-hidden" : "filter-toggle-icon-visible"}
                 width="32"
                 height="32"
                 viewBox="0 0 32 32"
@@ -453,7 +403,7 @@ function Filter() {
                 />
               </svg>
               <svg
-                style={{ display: formVisible ? "block" : "none" }}
+                className={formVisible ? "filter-toggle-icon-visible" : "filter-toggle-icon-hidden"}
                 width="32"
                 height="32"
                 viewBox="0 0 32 32"
@@ -465,7 +415,7 @@ function Filter() {
                   fill="black"
                 />
                 <path
-                  d="M4.69338 2.79999L2.80005 4.67999L14.28 16.3867V24.3867C14.28 25.12 14.88 25.72 15.6134 25.72H18.28C19.0134 25.72 19.6134 25.12 19.6134 24.3867V21.4933L27.3201 29.2L29.2001 27.32L4.69338 2.79999Z"
+                  d="M4.69338 2.79999L2.80005 4.67999L14.28 16.3867V24.3867C14.28 25.12 14.88 25.72 15.6134 25.72H18.28C19.0134 25.72 19.6134 25.72 19.6134 24.3867V21.4933L27.3201 29.2L29.2001 27.32L4.69338 2.79999Z"
                   fill="black"
                 />
               </svg>
@@ -498,23 +448,11 @@ function Filter() {
       </div>
 
       {/* 📦 CONTENEDOR INTERNO CON SCROLL - Formulario, Status y Riders */}
-      <div
-        style={{
-          flex: 1,
-          overflow: "hidden auto",
-          backgroundColor: "#2d2d2d",
-          minHeight: 0,
-        }}
-      >
+      <div className="filter-scroll-container">
         {/* 🔧 CONTENEDOR para el formulario con animación */}
         <div
           ref={formRef}
-          style={{
-            overflow: "hidden",
-            height: formVisible ? "auto" : 0,
-            opacity: formVisible ? 1 : 0,
-            backgroundColor: "black",
-          }}
+          className={`filter-form-animation-container ${formVisible ? 'visible' : ''}`}
         >
           {formVisible && (
             <FilterForm
@@ -529,7 +467,7 @@ function Filter() {
         </div>
 
         {/* ✅ Contenido principal dentro del scroll */}
-        <div style={{ padding: "20px" }}>
+        <div className="filter-content-padding">
           {/* ✅ Mensajes de estado (loading, error) */}
           <StatusMessages
             loading={loading}
@@ -606,6 +544,12 @@ function Filter() {
       <ConfigurationModal
         isOpen={showConfigModal}
         onClose={() => setShowConfigModal(false)}
+      />
+
+      {/* Help Modal */}
+      <HelpModal
+        isOpen={showHelpModal}
+        onClose={() => setShowHelpModal(false)}
       />
     </div>
   );

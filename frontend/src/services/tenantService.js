@@ -43,11 +43,10 @@ export const getActiveCityIds = async () => {
       try {
         const cityIds = JSON.parse(stored);
         if (cityIds && Array.isArray(cityIds) && cityIds.length > 0) {
-          console.warn('[TenantService] Usando cache de ciudades (backend no retornó datos)');
           return cityIds;
         }
       } catch (e) {
-        console.error('[TenantService] Error parsing stored active cities:', e);
+        // Error parsing stored cities
       }
     }
 
@@ -55,7 +54,6 @@ export const getActiveCityIds = async () => {
     return [];
 
   } catch (error) {
-    console.error('[TenantService] Error in getActiveCityIds:', error);
     return [];
   }
 };
@@ -68,7 +66,6 @@ export const cacheActiveCities = (cityIds) => {
   try {
     localStorage.setItem('tenant_active_cities', JSON.stringify(cityIds));
   } catch (error) {
-    console.error('[TenantService] Error caching active cities:', error);
   }
 };
 

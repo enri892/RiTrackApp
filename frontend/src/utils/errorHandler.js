@@ -88,8 +88,6 @@ export const getErrorMessage = async (error, response = null) => {
  * @returns {Promise<string>} Mensaje de error amigable
  */
 export const handleApiError = async (error) => {
-  console.error('[API Error]', error);
-
   // Si el error tiene una respuesta HTTP
   if (error.response) {
     return await getErrorMessage(error, error.response);

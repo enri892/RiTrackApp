@@ -15,12 +15,13 @@ import RiderDetailModal from "../../riders/RiderDetailModal";
 import { getDefaultCenterForCities } from "../../../../utils/glovoCities";
 import { riderLocationsApi } from "../../../../services/api";
 import { useResizableDivider } from "../../../../hooks/useResizableDivider";
-import { useMapPolygons } from "../../../../hooks/useMapPolygons";
-import { useRouteCalculation } from "../../../../hooks/useRouteCalculation";
+import { useMapPolygons } from "./hooks/useMapPolygons";
+import { useRouteCalculation } from "./hooks/useRouteCalculation";
 import { useWebSocket } from "../../../../hooks/useWebSocket";
-import { useMapHandlers } from "../../../../hooks/useMapHandlers";
+import { useMapHandlers } from "./hooks/useMapHandlers";
 import { useTenantCities } from "../../../../hooks/useTenantCities";
-import { useMapEvents } from "../../../../hooks/useMapEvents";
+import { useMapEvents } from "./hooks/useMapEvents";
+import { useCustomColors } from "../../../../hooks/useCustomColors";
 import { PREDEFINED_POLYGON_COLORS, DEFAULT_MAP_STYLE } from "../../../../utils/mapConstants";
 import { MAP_STYLES } from "../../../../config/mapStyles";
 import { createVehicleIcon, createDeliveryIcon } from "../../../../utils/mapIcons";
@@ -39,6 +40,7 @@ export default function RiderMap() {
   });
   const [mapSelectorOpen, setMapSelectorOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
+  const [showLegend, setShowLegend] = useState(false);
 
   // ===== OPTIMIZACIÓN: Estados locales para inputs de color/opacidad =====
   // Estos se usan SOLO para los inputs/sliders para que sean fluidos
@@ -47,13 +49,23 @@ export default function RiderMap() {
   const [localOpacity, setLocalOpacity] = useState(0);
   const debounceTimerRef = useRef(null);
 
+  // ===== ESTADO PARA CONFIGURACIÓN DE RUTAS =====
+  const [routeConfig, setRouteConfig] = useState({
+    color: '#3b82f6',
+    weight: 4,
+    opacity: 0.8,
+    dashArray: '10, 5'
+  });
+
   // ===== RESPONSIVE DETECTION =====
   const [isResponsive, setIsResponsive] = useState(window.innerWidth <= 1683);
+  const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
 
   // Detectar cambios de tamaño de ventana
   useEffect(() => {
     const handleResize = () => {
       setIsResponsive(window.innerWidth <= 1683);
+      setIsMobile(window.innerWidth <= 768);
     };
 
     window.addEventListener('resize', handleResize);
@@ -76,10 +88,13 @@ export default function RiderMap() {
     handleDragStartHorizontal,
     handleDragEndHorizontal,
     resetToDefaultHorizontal,
-  } = useResizableDivider(mapRef, isResponsive);
+  } = useResizableDivider(mapRef, isResponsive, isMobile);
 
   // ===== TENANT CITIES HOOK =====
   const { tenantCities, loadingCities } = useTenantCities();
+
+  // ===== CUSTOM COLORS HOOK =====
+  const { getColor, mapConfig } = useCustomColors();
 
   // ===== MAP POLYGONS HOOK =====
   const {
@@ -92,6 +107,45 @@ export default function RiderMap() {
     loadCityPolygons,
     loadAllPolygons,
   } = useMapPolygons(tenantCities);
+
+  // ===== INICIALIZAR CONFIGURACIONES DEL MAPA =====
+  useEffect(() => {
+    // Aplicar las configuraciones guardadas al cargar el componente
+    if (mapConfig) {
+      if (mapConfig.polygonColor && mapConfig.polygonOpacity !== undefined) {
+        setPolygonColor(mapConfig.polygonColor);
+        setPolygonOpacity(mapConfig.polygonOpacity);
+      }
+      // Actualizar configuración de rutas
+      setRouteConfig({
+        color: mapConfig.routeColor || '#3b82f6',
+        weight: mapConfig.routeWeight || 4,
+        opacity: mapConfig.routeOpacity || 0.8,
+        dashArray: mapConfig.routeDashArray || '10, 5'
+      });
+    }
+  }, [mapConfig, setPolygonColor, setPolygonOpacity]); // Ejecutar cuando mapConfig esté disponible
+
+  // ===== ESCUCHAR CAMBIOS EN LA CONFIGURACIÓN DEL MAPA =====
+  useEffect(() => {
+    const handleMapConfigUpdate = (event) => {
+      // Actualizar las configuraciones cuando cambien desde el panel de configuración
+      if (event.detail) {
+        setPolygonColor(event.detail.polygonColor);
+        setPolygonOpacity(event.detail.polygonOpacity);
+        // Actualizar configuración de rutas
+        setRouteConfig({
+          color: event.detail.routeColor || '#3b82f6',
+          weight: event.detail.routeWeight || 4,
+          opacity: event.detail.routeOpacity || 0.8,
+          dashArray: event.detail.routeDashArray || '10, 5'
+        });
+      }
+    };
+
+    window.addEventListener('mapConfigUpdated', handleMapConfigUpdate);
+    return () => window.removeEventListener('mapConfigUpdated', handleMapConfigUpdate);
+  }, [setPolygonColor, setPolygonOpacity]);
 
   // ===== SINCRONIZAR valores locales con valores reales =====
   useEffect(() => {
@@ -146,11 +200,11 @@ export default function RiderMap() {
     const cacheKey = `${rider.employeeId}-${rider.status}-${rider.vehicleTypeId}-${rider.hasActiveDelivery}`;
 
     if (!riderIconsCache.current.has(cacheKey)) {
-      riderIconsCache.current.set(cacheKey, createVehicleIcon(rider));
+      riderIconsCache.current.set(cacheKey, createVehicleIcon(rider, null, getColor));
     }
 
     return riderIconsCache.current.get(cacheKey);
-  }, []);
+  }, [getColor]);
 
   // ===== ROUTE CALCULATION HOOK =====
   const {
@@ -200,10 +254,20 @@ export default function RiderMap() {
     });
   }, [riders]);
 
+  // ===== LIMPIAR CACHE DE ICONOS CUANDO CAMBIEN LOS COLORES =====
+  useEffect(() => {
+    const handleColorsUpdate = () => {
+      // Limpiar todo el cache para forzar la recreación de iconos con nuevos colores
+      riderIconsCache.current.clear();
+    };
+
+    window.addEventListener('colorsUpdated', handleColorsUpdate);
+    return () => window.removeEventListener('colorsUpdated', handleColorsUpdate);
+  }, []);
+
   // ===== MAP HANDLERS HOOK =====
   const {
     handleCityClick,
-    getStatusColor,
     fetchRiderDetails,
     handleShowDetails,
     handleOpenModal: handleOpenModalFromHook,
@@ -298,7 +362,7 @@ export default function RiderMap() {
                   <strong>Estado: </strong>{" "}
                   <span
                     className="rider-status-text"
-                    style={{ color: getStatusColor(rider.status) }}
+                    style={{ color: getColor(rider.status) }}
                   >
                     {rider.status || "desconocido"}
                   </span>
@@ -377,7 +441,7 @@ export default function RiderMap() {
         {/* Logo RiTrack - Solo visible en responsive */}
         <div className="ritrack-logo-responsive">
           <div className="ritrack-logo-content">
-            🏍️ RiTrack
+            RiTrack
           </div>
         </div>
 
@@ -394,11 +458,13 @@ export default function RiderMap() {
                 setActivePolygon(allPolygons);
               });
 
-              // Cambiar vista del mapa INMEDIATAMENTE
-              if (mapRef.current && tenantCities.length > 0) {
-                const activeCityIds = tenantCities.map(city => city.id);
-                const defaultCenter = getDefaultCenterForCities(activeCityIds);
-                mapRef.current.setView(defaultCenter, 10);
+              // Cambiar vista del mapa INMEDIATAMENTE - Centrado en España completa
+              if (mapRef.current) {
+                // Centro de España incluyendo Canarias: aproximadamente en el centro peninsular
+                // Latitud: 40° (centro de la península)
+                // Longitud: -3.7° (aproximadamente Madrid)
+                // Zoom 7: más cerca para ver mejor España + Canarias
+                mapRef.current.setView([40.0, -3.7], 7);
               }
 
               // Suscribir WebSocket INMEDIATAMENTE
@@ -426,6 +492,27 @@ export default function RiderMap() {
             {button.code}
           </button>
         ))}
+
+        {/* Icono de información con leyenda - DERECHA */}
+        <div
+          className="city-legend-icon"
+          onMouseEnter={() => setShowLegend(true)}
+          onMouseLeave={() => setShowLegend(false)}
+        >
+          <span className="info-icon">i</span>
+          {showLegend && (
+            <div className="city-legend-tooltip">
+              <div className="legend-title">Leyenda de Ciudades</div>
+              {buttons.map((button) => (
+                <div key={button.id} className="legend-item">
+                  <span className="legend-code">{button.code}</span>
+                  <span className="legend-separator">-</span>
+                  <span className="legend-name">{button.name}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
         </div>
       )}
 
@@ -455,11 +542,13 @@ export default function RiderMap() {
                   setActivePolygon(allPolygons);
                 });
 
-                // Cambiar vista del mapa INMEDIATAMENTE
-                if (mapRef.current && tenantCities.length > 0) {
-                  const activeCityIds = tenantCities.map(city => city.id);
-                  const defaultCenter = getDefaultCenterForCities(activeCityIds);
-                  mapRef.current.setView(defaultCenter, 10);
+                // Cambiar vista del mapa INMEDIATAMENTE - Centrado en España completa
+                if (mapRef.current) {
+                  // Centro de España incluyendo Canarias: aproximadamente en el centro peninsular
+                  // Latitud: 40° (centro de la península)
+                  // Longitud: -3.7° (aproximadamente Madrid)
+                  // Zoom 7: más cerca para ver mejor España + Canarias
+                  mapRef.current.setView([40.0, -3.7], 7);
                 }
 
                 // Suscribir WebSocket INMEDIATAMENTE
@@ -487,6 +576,27 @@ export default function RiderMap() {
               {button.code}
             </button>
           ))}
+
+          {/* Icono de información con leyenda - DERECHA */}
+          <div
+            className="city-legend-icon"
+            onMouseEnter={() => setShowLegend(true)}
+            onMouseLeave={() => setShowLegend(false)}
+          >
+            <span className="info-icon">i</span>
+            {showLegend && (
+              <div className="city-legend-tooltip">
+                <div className="legend-title">Leyenda de Ciudades</div>
+                {buttons.map((button) => (
+                  <div key={button.id} className="legend-item">
+                    <span className="legend-code">{button.code}</span>
+                    <span className="legend-separator">-</span>
+                    <span className="legend-name">{button.name}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -551,8 +661,8 @@ export default function RiderMap() {
         </div>
 
         <MapContainer
-          center={tenantCities.length > 0 ? getDefaultCenterForCities(tenantCities.map(c => c.id)) : [40.4168, -3.7038]}
-          zoom={10}
+          center={[40.0, -3.7]}
+          zoom={7}
           className="leaflet-container"
           zoomControl={false}
           dragging={true}
@@ -601,10 +711,10 @@ export default function RiderMap() {
             <Polyline
               positions={routeCoordinates}
               pathOptions={{
-                color: "#3b82f6",
-                weight: 4,
-                opacity: 0.8,
-                dashArray: "10, 5",
+                color: routeConfig.color,
+                weight: routeConfig.weight,
+                opacity: routeConfig.opacity,
+                dashArray: routeConfig.dashArray,
                 lineJoin: "round",
               }}
             />
@@ -788,7 +898,7 @@ export default function RiderMap() {
           height: `${100 - mapHeight}vh`
         }}>
           {/* Botón de reset cuando el sidebar está casi oculto */}
-          {mapHeight > 85 && (
+          {mapHeight > 75 && (
             <button
               className="resize-reset-button resize-reset-bottom"
               onClick={resetToDefault}

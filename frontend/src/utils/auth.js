@@ -34,7 +34,7 @@ export const getTenantId = () => {
 
 /**
  * Limpia los datos de autenticación
- * IMPORTANTE: También limpia el cache de ciudades para evitar problemas multitenant
+ * IMPORTANTE: También limpia el cache de ciudades y filtros para evitar problemas multitenant
  */
 export const clearAuthData = () => {
   localStorage.removeItem(TOKEN_KEY);
@@ -43,6 +43,12 @@ export const clearAuthData = () => {
   // 🔥 CRÍTICO: Limpiar cache de ciudades al hacer logout
   // Evita que un tenant vea las ciudades de otro tenant
   clearActiveCitiesCache();
+
+  // 🔥 CRÍTICO: Limpiar filtros guardados al hacer logout
+  // Evita que los filtros persistan entre sesiones o cuentas
+  localStorage.removeItem('ritrack_filter_formData');
+  localStorage.removeItem('ritrack_filter_idrider');
+  localStorage.removeItem('ritrack_filter_tenantId');
 };
 
 /**

@@ -32,7 +32,7 @@ export const ALL_GLOVO_CITIES_RAW = {
   882: {
     id: 882,
     name: "Leganés - getafe",
-    code: "GE-LE",
+    code: "SOM",
     coords: [40.3167, -3.7492],
     zoom: 12,
     geojson: "/Madrid/GE-LE.geo.json",
@@ -54,7 +54,7 @@ export const ALL_GLOVO_CITIES_RAW = {
   1014: {
     id: 1014,
     name: "Rivas - arganda",
-    code: "RV-AR",
+    code: "RAR",
     coords: [40.35, -3.5167],
     zoom: 12,
     geojson: "/Madrid/RV-AR.geo.json",
@@ -65,7 +65,7 @@ export const ALL_GLOVO_CITIES_RAW = {
   734: {
     id: 734,
     name: "Brunete",
-    code: "VL-BR",
+    code: "BRU",
     coords: [40.45, -3.9167],
     zoom: 12,
     geojson: "/Madrid/VL-BR.geo.json",

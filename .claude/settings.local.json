@@ -8,7 +8,10 @@
       "Bash(npm install:*)",
       "Bash(npm run build:*)",
       "Bash(npm uninstall:*)",
-      "Bash(nul)"
+      "Bash(nul)",
+      "Bash(dir /s /b \"c:\\Users\\usuario\\Desktop\\HargosAppWeb\\RITRACK2\\frontendd\\frontend\\src\\components\\application\\map\")",
+      "Bash(findstr:*)",
+      "Bash(mkdir:*)"
     ],
     "deny": [],
     "ask": []

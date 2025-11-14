@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { getJWT } from '../utils/auth';
+import { getJWT, getTenantId } from '../utils/auth';
 import { riderLocationsApi } from '../services/api';
 
 /**
@@ -68,14 +68,19 @@ export const useWebSocket = (
       ws.onopen = async () => {
         isConnectingRef.current = false;
         setWsStatus("Conectado");
+        console.log('🔌 WebSocket CONECTADO');
 
         // ✅ PASO 1: AUTENTICAR CON JWT (CRÍTICO PARA MULTI-TENANT)
         const token = getJWT();
+        const currentTenantId = getTenantId();
+
         if (token) {
-          ws.send(JSON.stringify({
+          const authMessage = {
             action: "authenticate",
-            token: token
-          }));
+            token: token,
+            tenantId: currentTenantId  // ✅ Enviar el tenant específico
+          };
+          ws.send(JSON.stringify(authMessage));
         }
 
         // ✅ PASO 2: Cargar polígonos
@@ -89,7 +94,6 @@ export const useWebSocket = (
           // ✅ MIGRADO A MULTI-TENANT: Usar riderLocationsApi con autenticación automática
           await riderLocationsApi.refresh();
         } catch (error) {
-          console.error('Error en refresh inicial:', error);
         }
       };
 
@@ -97,14 +101,18 @@ export const useWebSocket = (
       ws.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data);
+          console.log('📨 WebSocket mensaje recibido:', message);
 
           if (
             message.type === "rider_locations" &&
             message.data &&
             message.data.locations
           ) {
+            console.log('🏍️ RIDERS recibidos:', message.data.locations.length, 'riders para city_id:', message.data.city_id);
+
             // ✅ Obtener las cityIds válidas para este tenant
             const validCityIds = tenantCities.map(city => city.id);
+            console.log('🏙️ CityIds válidos para este tenant:', validCityIds);
 
             if (selectedCity) {
               // MODO: Ciudad específica seleccionada - SOLO mostrar riders de esa ciudad
@@ -192,7 +200,6 @@ export const useWebSocket = (
             }
           }
         } catch (error) {
-          console.error('Error parsing WebSocket message:', error);
         }
       };
 
@@ -210,12 +217,10 @@ export const useWebSocket = (
 
       // ===== EVENTO: ERROR =====
       ws.onerror = (error) => {
-        console.error('WebSocket error:', error);
         isConnectingRef.current = false;
         setWsStatus("Error");
       };
     } catch (error) {
-      console.error('Error creating WebSocket:', error);
       isConnectingRef.current = false;
       setWsStatus("Error");
 

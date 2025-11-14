@@ -12,6 +12,7 @@ export const useTenantCities = () => {
   const [loadingCities, setLoadingCities] = useState(true);
   const [refreshCitiesTrigger, setRefreshCitiesTrigger] = useState(0);
   const isInitialLoadRef = useRef(true);
+  const alertTimeoutRef = useRef(null);
 
   /**
    * Carga las ciudades activas del tenant desde el backend
@@ -24,8 +25,19 @@ export const useTenantCities = () => {
 
       if (!activeCityIds || activeCityIds.length === 0) {
         // Solo mostrar alert en la carga inicial, no en actualizaciones
+        // Agregar un delay de 2 segundos para dar tiempo a que carguen las ciudades
         if (isInitialLoadRef.current) {
-          alert('⚠️ No hay ciudades configuradas para este tenant.\n\nPor favor, completa el proceso de onboarding primero para seleccionar las ciudades que deseas monitorear.');
+          // Limpiar timeout anterior si existe
+          if (alertTimeoutRef.current) {
+            clearTimeout(alertTimeoutRef.current);
+          }
+
+          alertTimeoutRef.current = setTimeout(() => {
+            // Verificar nuevamente antes de mostrar el alert
+            if (tenantCities.length === 0) {
+              alert('⚠️ No hay ciudades configuradas para este tenant.\n\nPor favor, completa el proceso de onboarding primero para seleccionar las ciudades que deseas monitorear.');
+            }
+          }, 2000);
         }
 
         setTenantCities([]);
@@ -37,9 +49,19 @@ export const useTenantCities = () => {
       const cities = getTenantActiveCities(activeCityIds);
 
       if (cities.length === 0) {
-        // Solo mostrar alert en la carga inicial
+        // Solo mostrar alert en la carga inicial con delay
         if (isInitialLoadRef.current) {
-          alert('⚠️ Error: Las ciudades configuradas no son válidas.\n\nPor favor, contacta al administrador.');
+          // Limpiar timeout anterior si existe
+          if (alertTimeoutRef.current) {
+            clearTimeout(alertTimeoutRef.current);
+          }
+
+          alertTimeoutRef.current = setTimeout(() => {
+            // Verificar nuevamente antes de mostrar el alert
+            if (tenantCities.length === 0) {
+              alert('⚠️ Error: Las ciudades configuradas no son válidas.\n\nPor favor, contacta al administrador.');
+            }
+          }, 2000);
         }
 
         setTenantCities([]);
@@ -48,12 +70,17 @@ export const useTenantCities = () => {
         return;
       }
 
+      // Limpiar timeout si las ciudades cargan correctamente
+      if (alertTimeoutRef.current) {
+        clearTimeout(alertTimeoutRef.current);
+        alertTimeoutRef.current = null;
+      }
+
       setTenantCities(cities);
       setLoadingCities(false);
       isInitialLoadRef.current = false;
 
     } catch (error) {
-      console.error('Error cargando ciudades:', error);
       setLoadingCities(false);
       setTenantCities([]);
       isInitialLoadRef.current = false;
@@ -63,6 +90,13 @@ export const useTenantCities = () => {
   // Cargar ciudades al montar y cuando se dispare el trigger
   useEffect(() => {
     loadTenantCities();
+
+    // Limpiar timeout al desmontar
+    return () => {
+      if (alertTimeoutRef.current) {
+        clearTimeout(alertTimeoutRef.current);
+      }
+    };
   }, [refreshCitiesTrigger, loadTenantCities]);
 
   // Escuchar evento de actualización de ciudades

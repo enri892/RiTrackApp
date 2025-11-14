@@ -122,8 +122,6 @@ function ImportMetricsModal({ isOpen, onClose }) {
       }
 
     } catch (err) {
-      console.error('Error uploading file:', err);
-
       // Manejar errores del servidor
       let errorMessage = 'Error al procesar el archivo';
 

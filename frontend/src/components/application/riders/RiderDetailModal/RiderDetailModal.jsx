@@ -140,8 +140,6 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
       });
 
     } catch (error) {
-      console.error('[RiderDetailModal] Error unblocking rider:', error);
-
       let errorMessage = "Error al desbloquear el rider";
       if (error instanceof ApiError) {
         errorMessage = error.message;
@@ -167,8 +165,6 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
       });
 
     } catch (error) {
-      console.error('[RiderDetailModal] Error blocking rider:', error);
-
       let errorMessage = "Error al bloquear el rider";
       if (error instanceof ApiError) {
         errorMessage = error.message;
@@ -213,8 +209,6 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
       }
 
     } catch (err) {
-      console.error('[RiderDetailModal] Error fetching rider details:', err);
-
       if (err instanceof ApiError) {
         if (err.status === 401) {
           setError("Sesión expirada. Por favor, vuelve a iniciar sesión.");
@@ -366,8 +360,6 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
           await ridersApi.update(riderId, updatePayload);
           successMessages.push("Datos actualizados");
         } catch (err) {
-          console.error('[RiderDetailModal] Error updating rider:', err);
-
           let errorMessage = "Error actualizando datos";
           if (err instanceof ApiError) {
             errorMessage = err.message;
@@ -399,8 +391,6 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
             setIsBlocked(false);
           }
         } catch (err) {
-          console.error('[RiderDetailModal] Error updating starting points:', err);
-
           let errorMessage = "Error al actualizar puntos de inicio";
           if (err instanceof ApiError) {
             errorMessage = err.message;
@@ -439,7 +429,6 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
             setIsEditMode(false);
             setUpdateMessage({ type: "", text: "" });
           } catch (error) {
-            console.error("Error recargando datos:", error);
           }
         }, 1000);
       } else {
@@ -453,7 +442,6 @@ function RiderDetailModal({ riderId, isOpen, onClose }) {
         }, 2000);
       }
     } catch (err) {
-      console.error("Error actualizando rider:", err);
       setUpdateMessage({
         type: "error",
         text: `❌ Error: ${err.message}`,

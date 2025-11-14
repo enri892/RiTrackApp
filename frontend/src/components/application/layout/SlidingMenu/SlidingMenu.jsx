@@ -137,7 +137,7 @@ function SlidingMenu({ isOpen, onClose, onMenuAction }) {
         </svg>
       ),
       label: "Ayuda",
-      description: "Documentación y soporte",
+      description: "Dudas y soporte",
     },
   ];
 

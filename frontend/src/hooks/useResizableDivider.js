@@ -4,10 +4,11 @@ import { useState, useRef, useCallback, useEffect } from 'react';
  * Hook personalizado para manejar divisores redimensionables (vertical y horizontal)
  *
  * @param {Object} mapRef - Referencia al mapa de Leaflet
- * @param {boolean} isResponsive - Indica si está en modo responsive
+ * @param {boolean} isResponsive - Indica si está en modo responsive (tablet/móvil)
+ * @param {boolean} isMobile - Indica si está en móvil (pantalla pequeña)
  * @returns {Object} Estados y funciones para manejar los divisores
  */
-export const useResizableDivider = (mapRef, isResponsive) => {
+export const useResizableDivider = (mapRef, isResponsive, isMobile) => {
   // ===== DIVISOR VERTICAL (RESPONSIVE) =====
   const [mapHeight, setMapHeight] = useState(() => {
     return parseInt(localStorage.getItem("mapHeight") || "50");
@@ -42,7 +43,9 @@ export const useResizableDivider = (mapRef, isResponsive) => {
     setIsDragging(true);
     dragStartY.current = e.clientY || e.touches?.[0]?.clientY;
     dragStartHeight.current = mapHeight;
-    e.preventDefault();
+    if (e.cancelable) {
+      e.preventDefault();
+    }
   };
 
   const handleDragMove = useCallback((e) => {
@@ -56,11 +59,22 @@ export const useResizableDivider = (mapRef, isResponsive) => {
     const deltaPercent = (deltaY / viewportHeight) * 100;
     let newHeight = dragStartHeight.current + deltaPercent;
 
-    // Limitar entre 10% y 90%
-    newHeight = Math.max(10, Math.min(90, newHeight));
+    // Limitar según el tamaño de pantalla
+    // En móvil (≤768px): 5% - 78% para más flexibilidad
+    // En tablet (769-1683px): 10% - 88% para aprovechar más espacio
+    // En desktop (>1683px): 10% - 90%
+    let minHeight = 10;
+    let maxHeight = 90; // Desktop por defecto
+    if (isMobile) {
+      minHeight = 5; // Permitir subir más en móvil
+      maxHeight = 78; // Permitir bajar un poco menos en móvil
+    } else if (isResponsive) {
+      maxHeight = 88; // Tablet
+    }
+    newHeight = Math.max(minHeight, Math.min(maxHeight, newHeight));
 
     setMapHeight(newHeight);
-  }, [isDragging]);
+  }, [isDragging, isResponsive, isMobile]);
 
   const handleDragEnd = () => {
     setIsDragging(false);
@@ -84,6 +98,15 @@ export const useResizableDivider = (mapRef, isResponsive) => {
       setEnableTransition(false); // Desactivar después de completar
     }, 450); // 400ms de transición + 50ms de margen
   };
+
+  // Ajustar altura cuando cambia el tamaño de pantalla si excede el límite
+  useEffect(() => {
+    if (isMobile && mapHeight > 78) {
+      setMapHeight(78); // Limitar a 78% en móvil
+    } else if (isResponsive && !isMobile && mapHeight > 88) {
+      setMapHeight(88); // Limitar a 88% en tablet
+    }
+  }, [isResponsive, isMobile, mapHeight]);
 
   // Invalidar tamaño del mapa cuando cambia la altura
   useEffect(() => {
@@ -116,7 +139,9 @@ export const useResizableDivider = (mapRef, isResponsive) => {
     setIsDraggingHorizontal(true);
     dragStartX.current = e.clientX || e.touches?.[0]?.clientX;
     dragStartWidth.current = Number(sidebarWidth);
-    e.preventDefault();
+    if (e.cancelable) {
+      e.preventDefault();
+    }
   };
 
   const handleDragMoveHorizontal = useCallback((e) => {

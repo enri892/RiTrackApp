@@ -99,8 +99,6 @@ const useRidersFilter = () => {
       if (success) {
       }
     } catch (err) {
-      console.error('[useRidersFilter] Error loading data:', err);
-
       if (err instanceof ApiError) {
         if (err.status === 401) {
           setError('Sesión expirada. Por favor, vuelve a iniciar sesión.');
@@ -220,8 +218,6 @@ const useRidersFilter = () => {
       }
 
     } catch (err) {
-      console.error('[useRidersFilter] Error filtering:', err);
-
       if (err instanceof ApiError) {
         if (err.status === 400) {
           setError('Parámetros de búsqueda inválidos');
@@ -425,8 +421,6 @@ const useRidersFilter = () => {
 
 
     } catch (err) {
-      console.error('[useRidersFilter] Export error:', err);
-
       setExportModalState(prev => ({
         ...prev,
         loading: false,
@@ -464,7 +458,6 @@ const useRidersFilter = () => {
       );
 
     } catch (err) {
-      console.error('[useRidersFilter] Error updating rider:', err);
       // Silently fail - the list will be refreshed on next page load
     }
   };
