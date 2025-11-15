@@ -10,6 +10,7 @@ import RidersGrid from "../../riders/RidersGrid";
 import RiderDetailModal from "../../riders/RiderDetailModal";
 import SlidingMenu from "../../layout/SlidingMenu";
 import RiderCreateModal from "../../riders/RiderCreateModal";
+import RiderLimitBanner from "../../riders/RiderLimitBanner/RiderLimitBanner";
 import { Metrics } from "../../metrics";
 import ImportMetricsModal from "../../metrics/Import";
 import ConfigurationModal from "../../settings/ConfigurationModal/ConfigurationModal";
@@ -18,7 +19,7 @@ import useRidersFilter from "./hooks/useRidersFilter";
 import { ridersApi, API_URL } from "../../../../services/api";
 import { getJWT, getTenantId } from "../../../../utils/auth";
 import { extractTenantsFromJWT } from "../../../../utils/tenantUtils";
-import { getActiveCityIds } from "../../../../services/tenantService";
+import { getActiveCityIds, getRiderLimitInfo } from "../../../../services/tenantService";
 import { getTenantActiveCities } from "../../../../utils/glovoCities";
 
 /**
@@ -58,6 +59,37 @@ function Filter() {
     }
   };
 
+  // ✅ NUEVO: Función para cargar el límite de riders desde HargosAuth
+  const loadRiderLimit = async () => {
+    try {
+      const limitInfo = await getRiderLimitInfo();
+      setRiderLimit(limitInfo.limit);
+      setCurrentRiderCount(limitInfo.currentCount);
+    } catch (error) {
+      // Si falla, no mostrar el banner (limit queda en null)
+      setRiderLimit(null);
+      setCurrentRiderCount(0);
+    }
+  };
+
+  // ✅ NUEVO: Effect para cargar límite de riders al montar el componente
+  React.useEffect(() => {
+    loadRiderLimit();
+  }, []);
+
+  // ✅ NUEVO: Escuchar evento de rider creado para actualizar el contador
+  React.useEffect(() => {
+    const handleRiderCreated = () => {
+      // Recargar límite de riders cuando se crea uno nuevo
+      loadRiderLimit();
+    };
+
+    window.addEventListener('riderCreated', handleRiderCreated);
+    return () => {
+      window.removeEventListener('riderCreated', handleRiderCreated);
+    };
+  }, []);
+
   // Use the custom hook for all rider data logic
   const {
     // States
@@ -91,6 +123,10 @@ function Filter() {
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [shouldSearchFromMap, setShouldSearchFromMap] = useState(false);
+
+  // ✅ NUEVO: Estados para límite de riders
+  const [riderLimit, setRiderLimit] = useState(null);
+  const [currentRiderCount, setCurrentRiderCount] = useState(0);
 
   // ✅ Effect para escuchar eventos del mapa
   React.useEffect(() => {
@@ -487,6 +523,18 @@ function Filter() {
               pageSize={pageSize}
               onPageChange={handlePageChange}
               isFiltered={isFiltered}
+            />
+          )}
+
+          {/* ✅ NUEVO: Banner de límite de riders */}
+          {riderLimit && (
+            <RiderLimitBanner
+              currentCount={currentRiderCount}
+              limit={riderLimit}
+              onUpgrade={() => {
+                // Redirigir a HargosWeb para actualizar plan
+                window.open('https://hargos.es/products', '_blank');
+              }}
             />
           )}
 

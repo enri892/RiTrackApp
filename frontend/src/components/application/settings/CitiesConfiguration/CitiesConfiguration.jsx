@@ -1,13 +1,18 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Search, Check, MapPin, Globe, Loader2, Save, AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { Search, Check, MapPin, Globe, Loader2, Save, AlertCircle, CheckCircle2, X, Shield } from 'lucide-react';
 import { handleApiError } from '../../../../utils/errorHandler';
 import { getTenantSettings, updateTenantSettings, cacheActiveCities } from '../../../../services/tenantService';
 import { ALL_GLOVO_CITIES_RAW } from '../../../../utils/glovoCities';
+import { isTenantAdmin, getCurrentUser } from '../../../../utils/auth';
 
 /**
  * CitiesConfiguration - Componente para modificar ciudades activas
  * Utiliza el nuevo endpoint REST PATCH /api/v1/tenant/settings
  * Paleta de colores: Negro mate (#1a1a1a, #0f0f0f) y grises (#333333, #444444, #888888)
+ *
+ * CONTROL DE ROLES:
+ * - Todos los usuarios pueden VER la configuración
+ * - Solo TENANT_ADMIN puede MODIFICAR las ciudades
  */
 const CitiesConfiguration = ({ onClose }) => {
   const [loading, setLoading] = useState(false);
@@ -18,6 +23,10 @@ const CitiesConfiguration = ({ onClose }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [initialCities, setInitialCities] = useState([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
+
+  // Verificar si el usuario es TENANT_ADMIN
+  const isAdmin = isTenantAdmin();
+  const currentUser = getCurrentUser();
 
   // Cargar ciudades disponibles y configuración actual
   useEffect(() => {
@@ -162,20 +171,48 @@ const CitiesConfiguration = ({ onClose }) => {
           Selecciona las ciudades que deseas monitorear (máximo 10 ciudades)
         </p>
 
-        {/* Mensaje de advertencia para consultar con supervisor */}
+        {/* Banner de rol del usuario */}
         <div
           className="mt-3 p-3 rounded-lg text-xs sm:text-sm flex items-start gap-2"
           style={{
-            background: '#422006',
-            border: '1px solid #78350f',
-            color: '#fbbf24'
+            background: isAdmin ? '#1e3a8a' : '#422006',
+            border: isAdmin ? '1px solid #3b82f6' : '1px solid #78350f',
+            color: isAdmin ? '#60a5fa' : '#fbbf24'
           }}
         >
-          <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-          <span className="font-medium">
-            ⚠️ Por favor, consultar con un supervisor antes de realizar cambios en las ciudades activas
-          </span>
+          <Shield className="w-4 h-4 flex-shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <span className="font-medium">
+              {isAdmin ? (
+                <>Administrador - Puedes modificar las ciudades activas</>
+              ) : (
+                <>Usuario - Solo puedes ver la configuración (sin permisos de edición)</>
+              )}
+            </span>
+            {currentUser && (
+              <p className="text-xs opacity-80 mt-1">
+                Usuario: {currentUser.email}
+              </p>
+            )}
+          </div>
         </div>
+
+        {/* Mensaje de advertencia para consultar con supervisor (solo para admins) */}
+        {isAdmin && (
+          <div
+            className="mt-3 p-3 rounded-lg text-xs sm:text-sm flex items-start gap-2"
+            style={{
+              background: '#422006',
+              border: '1px solid #78350f',
+              color: '#fbbf24'
+            }}
+          >
+            <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <span className="font-medium">
+              Por favor, consultar con un supervisor antes de realizar cambios en las ciudades activas
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Ciudades Seleccionadas - Badges Horizontales con botón X */}
@@ -212,19 +249,21 @@ const CitiesConfiguration = ({ onClose }) => {
               >
                 <MapPin className="w-3.5 h-3.5" />
                 {city.name}
-                <button
-                  onClick={() => removeCity(city.id)}
-                  className="ml-1 p-0.5 rounded hover:bg-blue-700 transition-colors"
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: '#ffffff'
-                  }}
-                  title="Quitar ciudad"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
+                {isAdmin && (
+                  <button
+                    onClick={() => removeCity(city.id)}
+                    className="ml-1 p-0.5 rounded hover:bg-blue-700 transition-colors"
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      cursor: 'pointer',
+                      color: '#ffffff'
+                    }}
+                    title="Quitar ciudad"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -372,20 +411,22 @@ const CitiesConfiguration = ({ onClose }) => {
                 {filteredCities.map(city => (
                   <label
                     key={city.id}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer transition-all duration-200 border"
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 border"
                     style={{
                       background: selectedCities.includes(city.id) ? '#262626' : '#1a1a1a',
                       borderColor: selectedCities.includes(city.id) ? '#3b82f6' : '#333333',
-                      width: '100%'
+                      width: '100%',
+                      cursor: isAdmin ? 'pointer' : 'not-allowed',
+                      opacity: isAdmin ? 1 : 0.7
                     }}
                     onMouseEnter={(e) => {
-                      if (!selectedCities.includes(city.id)) {
+                      if (isAdmin && !selectedCities.includes(city.id)) {
                         e.currentTarget.style.background = '#262626';
                         e.currentTarget.style.borderColor = '#444444';
                       }
                     }}
                     onMouseLeave={(e) => {
-                      if (!selectedCities.includes(city.id)) {
+                      if (isAdmin && !selectedCities.includes(city.id)) {
                         e.currentTarget.style.background = '#1a1a1a';
                         e.currentTarget.style.borderColor = '#333333';
                       }
@@ -394,10 +435,12 @@ const CitiesConfiguration = ({ onClose }) => {
                     <input
                       type="checkbox"
                       checked={selectedCities.includes(city.id)}
-                      onChange={() => toggleCity(city.id)}
-                      className="w-5 h-5 rounded cursor-pointer flex-shrink-0"
+                      onChange={() => isAdmin && toggleCity(city.id)}
+                      disabled={!isAdmin}
+                      className="w-5 h-5 rounded flex-shrink-0"
                       style={{
-                        accentColor: '#3b82f6'
+                        accentColor: '#3b82f6',
+                        cursor: isAdmin ? 'pointer' : 'not-allowed'
                       }}
                     />
                     <MapPin
@@ -480,29 +523,35 @@ const CitiesConfiguration = ({ onClose }) => {
 
             <button
               onClick={handleSave}
-              disabled={loading || selectedCities.length === 0 || !hasChanges}
+              disabled={loading || selectedCities.length === 0 || !hasChanges || !isAdmin}
               className="px-6 py-3 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center gap-2 shadow-lg"
               style={{
-                background: (loading || selectedCities.length === 0 || !hasChanges) ? '#666666' : '#3b82f6',
-                color: (loading || selectedCities.length === 0 || !hasChanges) ? '#cccccc' : '#ffffff',
-                cursor: (loading || selectedCities.length === 0 || !hasChanges) ? 'not-allowed' : 'pointer',
+                background: (loading || selectedCities.length === 0 || !hasChanges || !isAdmin) ? '#666666' : '#3b82f6',
+                color: (loading || selectedCities.length === 0 || !hasChanges || !isAdmin) ? '#cccccc' : '#ffffff',
+                cursor: (loading || selectedCities.length === 0 || !hasChanges || !isAdmin) ? 'not-allowed' : 'pointer',
                 border: 'none'
               }}
               onMouseEnter={(e) => {
-                if (!loading && selectedCities.length > 0 && hasChanges) {
+                if (!loading && selectedCities.length > 0 && hasChanges && isAdmin) {
                   e.currentTarget.style.background = '#2563eb';
                 }
               }}
               onMouseLeave={(e) => {
-                if (!loading && selectedCities.length > 0 && hasChanges) {
+                if (!loading && selectedCities.length > 0 && hasChanges && isAdmin) {
                   e.currentTarget.style.background = '#3b82f6';
                 }
               }}
+              title={!isAdmin ? 'Solo administradores pueden guardar cambios' : ''}
             >
               {loading ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
                   Guardando...
+                </>
+              ) : !isAdmin ? (
+                <>
+                  <Shield className="w-5 h-5" />
+                  Solo Administradores
                 </>
               ) : (
                 <>

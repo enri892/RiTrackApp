@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Mail, ChevronDown } from 'lucide-react';
+import { X, Mail, Phone, ChevronDown } from 'lucide-react';
 import './HelpModal.css';
 
 const faqData = [
@@ -103,6 +103,18 @@ const HelpModal = ({ isOpen, onClose }) => {
               </p>
               <a href="mailto:soporte@hargos.es" className="help-contact-link">
                 hargos@hargos.es
+              </a>
+            </div>
+            <div className="help-contact-card">
+              <div className="help-contact-icon">
+                <Phone className="w-6 h-6" />
+              </div>
+              <h3 className="help-contact-title">Teléfono</h3>
+              <p className="help-contact-description">
+                Llámanos para asistencia inmediata
+              </p>
+              <a href="tel:+34624214579" className="help-contact-link">
+                624 21 45 79
               </a>
             </div>
           </div>

@@ -446,6 +446,14 @@ export const tenantApi = {
    * @returns {Promise<Object>}
    */
   updateSettings: (settings) => apiClient.patch('/api/v1/tenant/settings', settings),
+
+  /**
+   * ✅ NUEVO: Get rider limit info
+   * Obtiene el conteo actual de riders desde RiTrack
+   * El límite se obtiene desde localStorage (viene del JWT de HargosAuth)
+   * @returns {Promise<Object>} { riderCount: number }
+   */
+  getRiderCount: () => apiClient.get('/api/v1/riders/count'),
 };
 
 export const metricsApi = {

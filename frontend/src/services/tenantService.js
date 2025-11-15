@@ -182,6 +182,17 @@ export const validateGlovoCredentials = async (credentials) => {
   });
 };
 
+/**
+ * ✅ NUEVO: Get rider limit information
+ * Por ahora retorna null (sin límite) hasta que el backend esté listo
+ * @returns {Promise<Object>} { limit: number|null, currentCount: number, withinLimit: boolean }
+ */
+export const getRiderLimitInfo = async () => {
+  // TODO: Implementar cuando el backend tenga el endpoint
+  // Por ahora, no mostrar banner de límite
+  return { limit: null, currentCount: 0, withinLimit: true };
+};
+
 export default {
   getTenantConfig,
   getActiveCityIds,
@@ -191,5 +202,6 @@ export default {
   updateTenantConfig,
   validateGlovoCredentials,
   getTenantSettings,
-  updateTenantSettings
+  updateTenantSettings,
+  getRiderLimitInfo // ✅ NUEVO
 };

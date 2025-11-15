@@ -293,7 +293,12 @@ const handleChange = (field, value) => {
             }
 
         } catch (err) {
-            setError(err.message);
+            // ✅ NUEVO: Manejo especial para error 403 (límite de riders excedido)
+            if (err.status === 403 || err.message.toLowerCase().includes('límite') || err.message.toLowerCase().includes('limit')) {
+                setError('❌ Límite de riders alcanzado. No puedes crear más riders con tu plan actual. Por favor, actualiza tu suscripción en HargosWeb para aumentar el límite.');
+            } else {
+                setError(err.message);
+            }
         } finally {
             setLoading(false);
         }

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { X, MapPin, Settings, Palette } from 'lucide-react';
+import { X, MapPin, Settings, Palette, Shield } from 'lucide-react';
 import CitiesConfiguration from '../CitiesConfiguration/CitiesConfiguration';
 import ColorsCustomization from '../ColorsCustomization/ColorsCustomization';
+import ServicesConfiguration from '../ServicesConfiguration/ServicesConfiguration';
 
 /**
  * ConfigurationModal - Modal de configuración con menú lateral (desktop) / tabs (móvil)
@@ -15,9 +16,8 @@ const ConfigurationModal = ({ isOpen, onClose }) => {
 
   const menuItems = [
     { id: 'cities', label: 'Configurar Ciudades', icon: MapPin },
+    { id: 'services', label: 'Servicios', icon: Shield },
     { id: 'colors', label: 'Personalización de Colores', icon: Palette }
-    // Aquí puedes agregar más secciones en el futuro
-    // { id: 'general', label: 'General', icon: Settings }
   ];
 
   return (
@@ -172,8 +172,8 @@ const ConfigurationModal = ({ isOpen, onClose }) => {
           {/* Right Content Area */}
           <div className="flex-1 overflow-y-auto">
             {activeSection === 'cities' && <CitiesConfiguration onClose={onClose} />}
+            {activeSection === 'services' && <ServicesConfiguration onClose={onClose} />}
             {activeSection === 'colors' && <ColorsCustomization />}
-            {/* Aquí puedes agregar más secciones en el futuro */}
           </div>
         </div>
       </div>
