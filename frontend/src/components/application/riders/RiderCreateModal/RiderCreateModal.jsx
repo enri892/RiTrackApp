@@ -3,7 +3,7 @@ import './RiderCreateModal.css';
 import SuccessModal from '../../success/SuccessModal';
 import { VEHICLE_TYPES, VALIDATION_RULES } from '../../../../utils/constants';
 import { ridersApi } from '../../../../services/api';
-import { getTenantSettings } from '../../../../services/tenantService';
+import { getTenantSettings, getRiderLimitInfo } from '../../../../services/tenantService';
 import { ALL_GLOVO_CITIES_RAW } from '../../../../utils/glovoCities';
 
 function RiderCreateModal({ isOpen, onClose }) {
@@ -20,6 +20,10 @@ function RiderCreateModal({ isOpen, onClose }) {
     const [tenantSettings, setTenantSettings] = useState(null);
     const [availableCities, setAvailableCities] = useState([]);
     const [allStartingPoints, setAllStartingPoints] = useState([]);
+
+    // ✅ NUEVO: Estado para límite de riders
+    const [riderLimitInfo, setRiderLimitInfo] = useState(null);
+    const [isBlocked, setIsBlocked] = useState(false);
     // Estado completo del formulario
     const [formData, setFormData] = useState({
         // Datos básicos - nombre ahora es opcional
@@ -84,6 +88,22 @@ function RiderCreateModal({ isOpen, onClose }) {
                 // Nota: Los starting points se obtendrán dinámicamente desde Glovo API
                 // Por ahora usamos una lista vacía hasta implementar el endpoint
                 setAllStartingPoints([]);
+
+                // ✅ NUEVO: Verificar límite de riders
+                const limitInfo = await getRiderLimitInfo();
+                setRiderLimitInfo(limitInfo);
+
+                // Bloquear si el warning ha expirado
+                if (limitInfo.warning && limitInfo.warning.isExpired) {
+                    setIsBlocked(true);
+                    setError(`No puedes crear más riders. Has excedido el límite de tu plan (${limitInfo.warning.excessCount} riders de más) y el período de gracia ha expirado. Por favor, actualiza tu plan en HargosWeb.`);
+                } else if (limitInfo.warning && !limitInfo.warning.isExpired) {
+                    // Mostrar advertencia pero permitir creación
+                    const daysRemaining = Math.ceil((new Date(limitInfo.warning.expiresAt) - new Date()) / (1000 * 60 * 60 * 24));
+                    setError(`ADVERTENCIA: Has excedido tu límite de riders en ${limitInfo.warning.excessCount}. Tienes ${daysRemaining} días restantes de período de gracia. Actualiza tu plan pronto.`);
+                } else {
+                    setIsBlocked(false);
+                }
 
             } catch (err) {
                 setError('Error al cargar la configuración del tenant. Por favor, intente nuevamente.');
@@ -367,6 +387,37 @@ const handleChange = (field, value) => {
                         </div>
                     )}
 
+                    {/* Advertencia cuando quedan pocos riders disponibles (2% o menos) */}
+                    {riderLimitInfo && riderLimitInfo.limit && (() => {
+                        const remaining = riderLimitInfo.limit - riderLimitInfo.currentCount;
+                        const remainingPercentage = (remaining / riderLimitInfo.limit) * 100;
+                        if (remaining > 0 && remainingPercentage <= 2) {
+                            return (
+                                <div className="alert alert-warning" style={{
+                                    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                                    borderLeft: '4px solid #f59e0b',
+                                    padding: '12px 16px',
+                                    marginBottom: '16px',
+                                    borderRadius: '4px',
+                                    color: '#f59e0b',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '12px'
+                                }}>
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0 }}>
+                                        <path d="M12 2L1 21H23L12 2Z" fill="#f59e0b" fillOpacity="0.2" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                                        <path d="M12 9V13" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round"/>
+                                        <circle cx="12" cy="17" r="1" fill="#f59e0b"/>
+                                    </svg>
+                                    <span>
+                                        <strong>Advertencia:</strong> Te quedan solo <strong>{remaining}</strong> {remaining === 1 ? 'rider disponible' : 'riders disponibles'} antes de alcanzar el límite de tu plan ({riderLimitInfo.currentCount}/{riderLimitInfo.limit}).
+                                    </span>
+                                </div>
+                            );
+                        }
+                        return null;
+                    })()}
+
                     {/* Tabs */}
                     <div className="tabs-navigation">
                         <button
@@ -634,16 +685,40 @@ const handleChange = (field, value) => {
                     )}
                     {/* Botones */}
                     <div className="form-actions">
-                        <button type="button" onClick={resetForm} className="btn btn-reset">
+                        <button type="button" onClick={resetForm} className="btn btn-reset" disabled={isBlocked}>
                              Limpiar
                         </button>
                         <button type="button" onClick={onClose} className="btn btn-secondary">
                             Cancelar
                         </button>
-                        <button type="submit" className="btn btn-primary" disabled={loading}>
-                            {loading ? 'Creando...' : 'Crear Rider'}
+                        <button type="submit" className="btn btn-primary" disabled={loading || isBlocked}>
+                            {loading ? 'Creando...' : isBlocked ? '🔒 Bloqueado - Actualiza tu Plan' : 'Crear Rider'}
                         </button>
                     </div>
+
+                    {/* ✅ NUEVO: Mensaje de ayuda si está bloqueado */}
+                    {isBlocked && (
+                        <div style={{
+                            marginTop: '15px',
+                            padding: '12px',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            border: '1px solid rgba(239, 68, 68, 0.3)',
+                            borderRadius: '8px',
+                            textAlign: 'center'
+                        }}>
+                            <p style={{ margin: 0, color: '#ef4444', fontSize: '14px' }}>
+                                Para crear más riders, actualiza tu plan en{' '}
+                                <a
+                                    href="https://hargos.es/products"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ color: '#ef4444', fontWeight: 'bold', textDecoration: 'underline' }}
+                                >
+                                    HargosWeb
+                                </a>
+                            </p>
+                        </div>
+                    )}
                 </form>
             </div>
 

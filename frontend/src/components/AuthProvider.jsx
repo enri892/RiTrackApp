@@ -42,9 +42,18 @@ const AuthProvider = ({ children }) => {
         // Esto previene que un tenant vea las ciudades del tenant anterior
         clearActiveCitiesCache();
 
+        // Guardar token y tenantId
         saveAuthData(token, tenantId || 0);
         cleanURLParams();
         debugAuthState();
+
+        // 🔥 CRÍTICO: Disparar evento personalizado para notificar cambio de tenant
+        // Esto permite que App.jsx re-verifique los límites con el nuevo tenant
+        const event = new CustomEvent('ritrack:tenant-changed', {
+          detail: { tenantId: tenantId || 0 }
+        });
+        window.dispatchEvent(event);
+
         navigate('/', { replace: true });
         setLoading(false);
         return;

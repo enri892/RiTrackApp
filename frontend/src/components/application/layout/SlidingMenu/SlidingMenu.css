@@ -194,6 +194,32 @@
     transform: translateX(2px); /* Reducido de 4px a 2px */
 }
 
+/* Disabled state for blocked items */
+.sliding-menu-item.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.sliding-menu-item.disabled .sliding-menu-item-icon {
+    background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%);
+    color: #fca5a5;
+}
+
+.sliding-menu-item.disabled .sliding-menu-item-label {
+    color: #b91c1c;
+}
+
+.sliding-menu-item.disabled .sliding-menu-item-description {
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.sliding-menu-item.disabled::before {
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+    transform: scaleY(1);
+}
+
 /* Footer del menú */
 .sliding-menu-footer {
     padding: 20px 24px;

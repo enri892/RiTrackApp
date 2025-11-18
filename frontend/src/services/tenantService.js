@@ -183,14 +183,61 @@ export const validateGlovoCredentials = async (credentials) => {
 };
 
 /**
- * ✅ NUEVO: Get rider limit information
- * Por ahora retorna null (sin límite) hasta que el backend esté listo
- * @returns {Promise<Object>} { limit: number|null, currentCount: number, withinLimit: boolean }
+ * Get rider limit information from backend
+ * Uses authenticated endpoint to fetch active warning
+ * @returns {Promise<Object>} { limit: number|null, currentCount: number, withinLimit: boolean, warning: Object|null }
  */
 export const getRiderLimitInfo = async () => {
-  // TODO: Implementar cuando el backend tenga el endpoint
-  // Por ahora, no mostrar banner de límite
-  return { limit: null, currentCount: 0, withinLimit: true };
+  try {
+
+    // Call authenticated endpoint (JWT token will be sent automatically)
+    const warningData = await tenantApi.getRiderLimitWarning();
+
+    // Si no hay warning activo, retornar los datos del límite sin warning
+    if (!warningData.isActive) {
+      return {
+        limit: warningData.allowedLimit,
+        currentCount: warningData.currentCount || 0,
+        withinLimit: true,
+        warning: null
+      };
+    }
+
+    // Hay warning activo
+    const expiresAt = new Date(warningData.expiresAt);
+    const createdAt = new Date(warningData.createdAt);
+    const now = new Date();
+    const isExpired = expiresAt < now;
+
+    const warning = {
+      currentCount: warningData.currentCount,
+      allowedLimit: warningData.allowedLimit,
+      excessCount: warningData.excessCount,
+      expiresAt: expiresAt.toISOString(),
+      createdAt: createdAt.toISOString(),
+      isExpired: isExpired,
+      isResolved: false
+    };
+
+
+    const result = {
+      limit: warningData.allowedLimit,
+      currentCount: warningData.currentCount,
+      withinLimit: false, // Si hay warning, está fuera del límite
+      warning
+    };
+
+    return result;
+
+  } catch (error) {
+    console.error('❌ [getRiderLimitInfo] Error:', error);
+    return {
+      limit: null,
+      currentCount: 0,
+      withinLimit: true,
+      warning: null
+    };
+  }
 };
 
 export default {

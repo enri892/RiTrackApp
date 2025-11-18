@@ -68,7 +68,6 @@ export const useWebSocket = (
       ws.onopen = async () => {
         isConnectingRef.current = false;
         setWsStatus("Conectado");
-        console.log('🔌 WebSocket CONECTADO');
 
         // ✅ PASO 1: AUTENTICAR CON JWT (CRÍTICO PARA MULTI-TENANT)
         const token = getJWT();
@@ -101,18 +100,15 @@ export const useWebSocket = (
       ws.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data);
-          console.log('📨 WebSocket mensaje recibido:', message);
 
           if (
             message.type === "rider_locations" &&
             message.data &&
             message.data.locations
           ) {
-            console.log('🏍️ RIDERS recibidos:', message.data.locations.length, 'riders para city_id:', message.data.city_id);
 
             // ✅ Obtener las cityIds válidas para este tenant
             const validCityIds = tenantCities.map(city => city.id);
-            console.log('🏙️ CityIds válidos para este tenant:', validCityIds);
 
             if (selectedCity) {
               // MODO: Ciudad específica seleccionada - SOLO mostrar riders de esa ciudad

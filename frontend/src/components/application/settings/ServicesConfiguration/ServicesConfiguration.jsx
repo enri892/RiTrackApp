@@ -3,7 +3,7 @@ import { Shield, DollarSign, Loader2, Save, AlertCircle, CheckCircle2, Info, Che
 import { Switch } from '../../../ui/switch';
 import { getAutoBlockConfig, updateAutoBlockConfig, getBlockedRiders, getRiderBlockStatus } from '../../../../services/autoBlockService';
 import { handleApiError } from '../../../../utils/errorHandler';
-import { isTenantAdmin } from '../../../../utils/auth';
+import { isTenantAdmin, getCurrentUser } from '../../../../utils/auth';
 
 /**
  * ServicesConfiguration - Componente para configurar servicios automáticos
@@ -32,8 +32,9 @@ const ServicesConfiguration = ({ onClose }) => {
   const [riderDetail, setRiderDetail] = useState(null);
   const [loadingRiderDetail, setLoadingRiderDetail] = useState(false);
 
-  // Verificar permisos
+  // Verificar permisos y obtener usuario
   const isAdmin = isTenantAdmin();
+  const currentUser = getCurrentUser();
 
   useEffect(() => {
     loadConfiguration();
@@ -195,21 +196,30 @@ const ServicesConfiguration = ({ onClose }) => {
         </p>
 
         {/* Banner de permisos */}
-        {!isAdmin && (
-          <div
-            className="mt-3 p-3 rounded-lg text-xs sm:text-sm flex items-start gap-2"
-            style={{
-              background: '#422006',
-              border: '1px solid #78350f',
-              color: '#fbbf24'
-            }}
-          >
-            <Shield className="w-4 h-4 flex-shrink-0 mt-0.5" />
+        <div
+          className="mt-3 p-3 rounded-lg text-xs sm:text-sm flex items-start gap-2"
+          style={{
+            background: isAdmin ? '#1e3a8a' : '#422006',
+            border: isAdmin ? '1px solid #3b82f6' : '1px solid #78350f',
+            color: isAdmin ? '#60a5fa' : '#fbbf24'
+          }}
+        >
+          <Shield className="w-4 h-4 flex-shrink-0 mt-0.5" />
+          <div className="flex-1">
             <span className="font-medium">
-              Usuario - Solo puedes ver la configuración (sin permisos de edición)
+              {isAdmin ? (
+                <>Administrador - Puedes modificar las ciudades activas</>
+              ) : (
+                <>Usuario - Solo puedes ver la configuración (sin permisos de edición)</>
+              )}
             </span>
+            {currentUser && (
+              <p className="text-xs opacity-80 mt-1">
+                Usuario: {currentUser.email}
+              </p>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* Content Area */}

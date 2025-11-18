@@ -2,9 +2,12 @@ import React, { useRef, useEffect } from "react";
 import { gsap } from "gsap";
 import "./SlidingMenu.css";
 
-function SlidingMenu({ isOpen, onClose, onMenuAction }) {
+function SlidingMenu({ isOpen, onClose, onMenuAction, currentRiderCount, riderLimit }) {
   const menuRef = useRef(null);
   const overlayRef = useRef(null);
+
+  // Check if rider creation should be blocked (at or above limit)
+  const isRiderCreationBlocked = riderLimit && currentRiderCount >= riderLimit;
 
   useEffect(() => {
     if (menuRef.current && overlayRef.current) {
@@ -41,6 +44,11 @@ function SlidingMenu({ isOpen, onClose, onMenuAction }) {
   }, [isOpen]);
 
   const handleMenuClick = (action) => {
+    // Block rider creation if at or above limit
+    if (action === 'create-rider' && isRiderCreationBlocked) {
+      return; // Don't allow creation
+    }
+
     onMenuAction(action);
     onClose();
   };
@@ -168,29 +176,35 @@ function SlidingMenu({ isOpen, onClose, onMenuAction }) {
 
         {/* Contenido del menú */}
         <div className="sliding-menu-content">
-          {menuItems.map((item) => (
-            <button
-              key={item.id}
-              className="sliding-menu-item"
-              onClick={() => handleMenuClick(item.id)}
-            >
-              <div className="sliding-menu-item-icon">{item.icon}</div>
-              <div className="sliding-menu-item-text">
-                <div className="sliding-menu-item-label">{item.label}</div>
-                <div className="sliding-menu-item-description">
-                  {item.description}
+          {menuItems.map((item) => {
+            const isDisabled = item.id === 'create-rider' && isRiderCreationBlocked;
+
+            return (
+              <button
+                key={item.id}
+                className={`sliding-menu-item ${isDisabled ? 'disabled' : ''}`}
+                onClick={() => handleMenuClick(item.id)}
+                disabled={isDisabled}
+                title={isDisabled ? 'Límite de riders alcanzado. No puedes crear más riders.' : ''}
+              >
+                <div className="sliding-menu-item-icon">{item.icon}</div>
+                <div className="sliding-menu-item-text">
+                  <div className="sliding-menu-item-label">{item.label}</div>
+                  <div className="sliding-menu-item-description">
+                    {isDisabled ? 'Límite alcanzado' : item.description}
+                  </div>
                 </div>
-              </div>
-              <div className="sliding-menu-item-arrow">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M10 6L8.59 7.41L13.17 12L8.59 16.59L10 18L16 12L10 6Z"
-                    fill="currentColor"
-                  />
-                </svg>
-              </div>
-            </button>
-          ))}
+                <div className="sliding-menu-item-arrow">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M10 6L8.59 7.41L13.17 12L8.59 16.59L10 18L16 12L10 6Z"
+                      fill="currentColor"
+                    />
+                  </svg>
+                </div>
+              </button>
+            );
+          })}
         </div>
 
         {/* Footer del menú */}

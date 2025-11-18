@@ -35,6 +35,7 @@ const ProtectedRoute = ({ children }) => {
 
       // 2. Verificar que hay tenantId seleccionado
       const tenantId = getTenantId();
+
       if (!tenantId) {
         navigate('/select-tenant', { replace: true });
         setLoading(false);
@@ -61,7 +62,6 @@ const ProtectedRoute = ({ children }) => {
       }
 
       const data = await response.json();
-
 
       // 4. Verificar si necesita configuración
       if (data.needsSetup) {

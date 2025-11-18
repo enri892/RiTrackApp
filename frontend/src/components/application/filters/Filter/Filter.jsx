@@ -11,6 +11,7 @@ import RiderDetailModal from "../../riders/RiderDetailModal";
 import SlidingMenu from "../../layout/SlidingMenu";
 import RiderCreateModal from "../../riders/RiderCreateModal";
 import RiderLimitBanner from "../../riders/RiderLimitBanner/RiderLimitBanner";
+import RiderLimitExceededModal from "../../../common/RiderLimitExceededModal";
 import { Metrics } from "../../metrics";
 import ImportMetricsModal from "../../metrics/Import";
 import ConfigurationModal from "../../settings/ConfigurationModal/ConfigurationModal";
@@ -63,12 +64,51 @@ function Filter() {
   const loadRiderLimit = async () => {
     try {
       const limitInfo = await getRiderLimitInfo();
+
       setRiderLimit(limitInfo.limit);
       setCurrentRiderCount(limitInfo.currentCount);
+      setRiderLimitWarning(limitInfo.warning);
+
+      // Si hay un warning activo (excede el límite), verificar si debemos mostrar el modal
+      if (limitInfo.warning && !limitInfo.warning.isResolved && !limitInfo.withinLimit) {
+
+        // Verificar si ya se mostró el modal para este warning
+        const lastShownWarningId = localStorage.getItem('lastShownWarningId');
+        const currentWarningId = `${limitInfo.currentCount}-${limitInfo.limit}-${limitInfo.warning.expiresAt}`;
+
+        // Solo mostrar el modal si:
+        // 1. Es un warning nuevo (diferente al último mostrado)
+        // 2. O si el warning ha expirado (es crítico)
+        if (lastShownWarningId !== currentWarningId || limitInfo.warning.isExpired) {
+
+          // Guardar que ya mostramos este warning
+          localStorage.setItem('lastShownWarningId', currentWarningId);
+
+          // Disparar evento personalizado para que el modal se abra
+          // Usar un pequeño delay para que se muestre después de que el componente esté montado
+          setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('riderLimitExceeded', {
+              detail: {
+                currentCount: limitInfo.currentCount,
+                limit: limitInfo.limit,
+                excessCount: limitInfo.warning.excessCount,
+                message: limitInfo.warning.isExpired
+                  ? 'El período de gracia ha expirado. No puedes crear más riders.'
+                  : `Has excedido el límite de riders. Tienes un período de gracia activo.`,
+                warning: limitInfo.warning
+              }
+            }));
+          }, 500);
+        } else {
+        }
+      } else {
+      }
     } catch (error) {
+      console.error('❌ [Filter] Error cargando límite de riders:', error);
       // Si falla, no mostrar el banner (limit queda en null)
       setRiderLimit(null);
       setCurrentRiderCount(0);
+      setRiderLimitWarning(null);
     }
   };
 
@@ -127,6 +167,7 @@ function Filter() {
   // ✅ NUEVO: Estados para límite de riders
   const [riderLimit, setRiderLimit] = useState(null);
   const [currentRiderCount, setCurrentRiderCount] = useState(0);
+  const [riderLimitWarning, setRiderLimitWarning] = useState(null);
 
   // ✅ Effect para escuchar eventos del mapa
   React.useEffect(() => {
@@ -531,9 +572,15 @@ function Filter() {
             <RiderLimitBanner
               currentCount={currentRiderCount}
               limit={riderLimit}
+              warning={riderLimitWarning}
               onUpgrade={() => {
-                // Redirigir a HargosWeb para actualizar plan
-                window.open('https://hargos.es/products', '_blank');
+                // Redirigir a página de suscripción con el tenant ID
+                const tenantId = getTenantId();
+                if (tenantId) {
+                  window.location.href = `http://localhost:3000/subscription/${tenantId}`;
+                } else {
+                  window.location.href = 'http://localhost:3000/subscription/';
+                }
               }}
             />
           )}
@@ -551,6 +598,8 @@ function Filter() {
         isOpen={menuOpen}
         onClose={closeMenu}
         onMenuAction={handleMenuAction}
+        currentRiderCount={currentRiderCount}
+        riderLimit={riderLimit}
       />
 
       {/* ✅ Modal de exportación */}
@@ -599,6 +648,9 @@ function Filter() {
         isOpen={showHelpModal}
         onClose={() => setShowHelpModal(false)}
       />
+
+      {/* ✅ NUEVO: Modal de límite de riders excedido */}
+      <RiderLimitExceededModal />
     </div>
   );
 }
