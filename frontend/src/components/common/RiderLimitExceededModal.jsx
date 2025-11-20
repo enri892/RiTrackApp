@@ -10,6 +10,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { getRiderLimitInfo } from '../../services/tenantService';
+import { isTenantAdmin } from '../../utils/auth';
 import './RiderLimitExceededModal.css';
 
 const RiderLimitExceededModal = ({ forceOpen = false, limitInfo: externalLimitInfo = null }) => {
@@ -121,6 +122,9 @@ const RiderLimitExceededModal = ({ forceOpen = false, limitInfo: externalLimitIn
 
   const isExpired = limitInfo.warning && limitInfo.warning.isExpired;
 
+  // Detectar si el usuario es TENANT_ADMIN
+  const isAdmin = isTenantAdmin();
+
   // Formatear fecha de expiración
   const expirationDate = limitInfo.warning && limitInfo.warning.expiresAt
     ? new Date(limitInfo.warning.expiresAt).toLocaleDateString('es-ES', {
@@ -192,26 +196,34 @@ const RiderLimitExceededModal = ({ forceOpen = false, limitInfo: externalLimitIn
 
           <p className="rider-limit-action-text">
             {(isExpired || forceOpen)
-              ? 'Para desbloquear la aplicación, actualiza tu plan ahora.'
-              : `Debes actualizar tu plan antes del ${expirationDate} o se bloqueará la aplicación.`}
+              ? (isAdmin
+                  ? 'Para desbloquear la aplicación, actualiza tu plan ahora.'
+                  : 'La aplicación está bloqueada. Contacta con un supervisor o administrador.')
+              : (isAdmin
+                  ? `Debes actualizar tu plan antes del ${expirationDate} o se bloqueará la aplicación.`
+                  : `Debes actualizar tu plan antes del ${expirationDate} o se bloqueará la aplicación. Avise a un supervisor.`)}
           </p>
         </div>
 
         <div className="rider-limit-modal-footer">
-          {!isExpired && !forceOpen && (
+          {/* Botón Cerrar: siempre visible para USER, solo en período de gracia para ADMIN */}
+          {(!isExpired && !forceOpen) || !isAdmin ? (
             <button
               className="btn-close"
               onClick={handleClose}
             >
               Cerrar
             </button>
+          ) : null}
+          {/* Botón Actualizar Plan: solo visible para TENANT_ADMIN */}
+          {isAdmin && (
+            <button
+              className="btn-upgrade-plan"
+              onClick={handleUpgradePlan}
+            >
+              Actualizar Plan
+            </button>
           )}
-          <button
-            className="btn-upgrade-plan"
-            onClick={handleUpgradePlan}
-          >
-            Actualizar Plan
-          </button>
         </div>
       </div>
     </div>

@@ -455,6 +455,53 @@ export const tenantApi = {
   getRiderLimitWarning: () => apiClient.get('/api/v1/rider-limit/warning'),
 };
 
+export const userCityApi = {
+  /**
+   * Get cities assigned to current user
+   * @returns {Promise<Object>} User city assignment
+   */
+  getMyCities: () => apiClient.get('/api/v1/user-cities/me'),
+
+  /**
+   * Get cities assigned to specific user (TENANT_ADMIN only)
+   * @param {number} userId - User ID
+   * @returns {Promise<Object>} User city assignment
+   */
+  getUserCities: (userId) => apiClient.get(`/api/v1/user-cities/${userId}`),
+
+  /**
+   * Assign cities to a user (TENANT_ADMIN only)
+   * @param {number} userId - User ID
+   * @param {Array<number>} cityIds - Array of city IDs to assign
+   * @returns {Promise<Object>} Assignment result
+   */
+  assignCities: (userId, cityIds) =>
+    apiClient.post('/api/v1/user-cities/assign', { userId, cityIds }),
+
+  /**
+   * Remove a specific city from a user (TENANT_ADMIN only)
+   * @param {number} userId - User ID
+   * @param {number} cityId - City ID to remove
+   * @returns {Promise<Object>} Removal result
+   */
+  removeCity: (userId, cityId) =>
+    apiClient.delete(`/api/v1/user-cities/${userId}/cities/${cityId}`),
+
+  /**
+   * Remove all cities from a user (TENANT_ADMIN only)
+   * After this, user can see all cities
+   * @param {number} userId - User ID
+   * @returns {Promise<Object>} Removal result
+   */
+  removeAllCities: (userId) => apiClient.delete(`/api/v1/user-cities/${userId}`),
+
+  /**
+   * Get all users with their city assignments (TENANT_ADMIN only)
+   * @returns {Promise<Array>} Array of user city assignments
+   */
+  getAllUsersWithCities: () => apiClient.get('/api/v1/user-cities/all'),
+};
+
 export const metricsApi = {
   // ===== UPLOAD ENDPOINTS =====
 

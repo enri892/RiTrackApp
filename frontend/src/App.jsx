@@ -86,13 +86,9 @@ function App() {
     }
   };
 
-  // Verificar al montar y cada 10 segundos
+  // Verificar solo al montar y cuando cambia el tenant
   useEffect(() => {
     checkRiderLimits();
-
-    const interval = setInterval(() => {
-      checkRiderLimits();
-    }, 10000); // 10 segundos
 
     // 🔥 CRÍTICO: Listener para evento personalizado cuando AuthProvider actualiza tenant
     // Este evento se dispara desde AuthProvider después de guardar el token
@@ -103,7 +99,6 @@ function App() {
     window.addEventListener('ritrack:tenant-changed', handleTenantChange);
 
     return () => {
-      clearInterval(interval);
       window.removeEventListener('ritrack:tenant-changed', handleTenantChange);
     };
   }, []);

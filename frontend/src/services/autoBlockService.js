@@ -101,3 +101,104 @@ export const getRiderBlockStatus = async (employeeId) => {
 
   return response.json();
 };
+
+// ===============================================
+// CONFIGURACIÓN POR CIUDAD (NUEVA FUNCIONALIDAD)
+// ===============================================
+
+/**
+ * Obtiene todas las configuraciones de auto-bloqueo por ciudad
+ * @returns {Promise<Object>} { count: number, configs: Array }
+ */
+export const getAllCityConfigs = async () => {
+  const response = await fetch(`${API_BASE}/config/cities`, {
+    method: 'GET',
+    headers: {
+      'Authorization': `Bearer ${getJWT()}`,
+      'X-Tenant-Id': getTenantId(),
+      'Content-Type': 'application/json'
+    }
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Error obteniendo configuraciones por ciudad');
+  }
+
+  return response.json();
+};
+
+/**
+ * Obtiene la configuración de auto-bloqueo para una ciudad específica
+ * @param {number} cityId - ID de la ciudad
+ * @returns {Promise<Object>} Configuración de la ciudad
+ */
+export const getCityConfig = async (cityId) => {
+  const response = await fetch(`${API_BASE}/config/city/${cityId}`, {
+    method: 'GET',
+    headers: {
+      'Authorization': `Bearer ${getJWT()}`,
+      'X-Tenant-Id': getTenantId(),
+      'Content-Type': 'application/json'
+    }
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Error obteniendo configuración de la ciudad');
+  }
+
+  return response.json();
+};
+
+/**
+ * Actualiza o crea la configuración de auto-bloqueo para una ciudad
+ * @param {number} cityId - ID de la ciudad
+ * @param {boolean} enabled - Sistema activado/desactivado para esta ciudad
+ * @param {number} cashLimit - Límite de cash en euros para esta ciudad
+ * @returns {Promise<Object>} Configuración actualizada
+ */
+export const updateCityConfig = async (cityId, enabled, cashLimit) => {
+  const response = await fetch(`${API_BASE}/config/city/${cityId}`, {
+    method: 'PUT',
+    headers: {
+      'Authorization': `Bearer ${getJWT()}`,
+      'X-Tenant-Id': getTenantId(),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      enabled,
+      cashLimit
+    })
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Error actualizando configuración de la ciudad');
+  }
+
+  return response.json();
+};
+
+/**
+ * Elimina la configuración de auto-bloqueo de una ciudad
+ * @param {number} cityId - ID de la ciudad
+ * @returns {Promise<Object>} Respuesta de eliminación
+ */
+export const deleteCityConfig = async (cityId) => {
+  const response = await fetch(`${API_BASE}/config/city/${cityId}`, {
+    method: 'DELETE',
+    headers: {
+      'Authorization': `Bearer ${getJWT()}`,
+      'X-Tenant-Id': getTenantId(),
+      'Content-Type': 'application/json'
+    }
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || 'Error eliminando configuración de la ciudad');
+  }
+
+  return response.json();
+};

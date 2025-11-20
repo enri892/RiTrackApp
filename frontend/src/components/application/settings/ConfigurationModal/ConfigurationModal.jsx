@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { X, MapPin, Settings, Palette, Shield } from 'lucide-react';
+import { X, MapPin, Settings, Palette, Shield, Users } from 'lucide-react';
 import CitiesConfiguration from '../CitiesConfiguration/CitiesConfiguration';
 import ColorsCustomization from '../ColorsCustomization/ColorsCustomization';
 import ServicesConfiguration from '../ServicesConfiguration/ServicesConfiguration';
+import UserCityManagement from '../UserCityManagement/UserCityManagement';
+import { hasRole } from '../../../../utils/auth';
 
 /**
  * ConfigurationModal - Modal de configuración con menú lateral (desktop) / tabs (móvil)
@@ -14,10 +16,15 @@ const ConfigurationModal = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
+  // Verificar si es TENANT_ADMIN
+  const isTenantAdmin = hasRole('TENANT_ADMIN');
+
+  // Menu items - Asignar Ciudades solo visible para TENANT_ADMIN
   const menuItems = [
     { id: 'cities', label: 'Configurar Ciudades', icon: MapPin },
     { id: 'services', label: 'Servicios', icon: Shield },
-    { id: 'colors', label: 'Personalización de Colores', icon: Palette }
+    { id: 'colors', label: 'Personalización de Colores', icon: Palette },
+    ...(isTenantAdmin ? [{ id: 'user-cities', label: 'Asignar Ciudades a Usuarios', icon: Users }] : [])
   ];
 
   return (
@@ -174,6 +181,7 @@ const ConfigurationModal = ({ isOpen, onClose }) => {
             {activeSection === 'cities' && <CitiesConfiguration onClose={onClose} />}
             {activeSection === 'services' && <ServicesConfiguration onClose={onClose} />}
             {activeSection === 'colors' && <ColorsCustomization />}
+            {activeSection === 'user-cities' && isTenantAdmin && <UserCityManagement />}
           </div>
         </div>
       </div>

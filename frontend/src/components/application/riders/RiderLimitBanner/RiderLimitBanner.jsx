@@ -47,8 +47,10 @@ function RiderLimitBanner({ currentCount, limit, warning, onUpgrade }) {
     return null;
   }
 
-  // Si fue cerrado, no mostrar
-  if (isDismissed) {
+  // Si fue cerrado, no mostrar - EXCEPTO si hay un warning activo (límite excedido)
+  // Los warnings de límite excedido NO se pueden cerrar
+  const hasActiveWarning = warning && !warning.isResolved;
+  if (isDismissed && !hasActiveWarning) {
     return null;
   }
 
@@ -113,45 +115,47 @@ function RiderLimitBanner({ currentCount, limit, warning, onUpgrade }) {
         position: 'relative'
       }}
     >
-      {/* Botón para cerrar el banner */}
-      <button
-        onClick={handleDismiss}
-        style={{
-          position: 'absolute',
-          top: '8px',
-          right: '8px',
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          padding: '4px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: '4px',
-          transition: 'background-color 0.2s',
-          color: statusColor,
-          opacity: 0.6
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.opacity = '1';
-          e.currentTarget.style.backgroundColor = 'rgba(0, 0, 0, 0.1)';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.opacity = '0.6';
-          e.currentTarget.style.backgroundColor = 'transparent';
-        }}
-        aria-label="Cerrar banner"
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <path
-            d="M18 6L6 18M6 6L18 18"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </button>
+      {/* Botón para cerrar el banner - SOLO si NO es límite excedido (grace-period o blocked) */}
+      {status !== 'grace-period' && status !== 'blocked' && (
+        <button
+          onClick={handleDismiss}
+          style={{
+            position: 'absolute',
+            top: '8px',
+            right: '8px',
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            padding: '4px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: '4px',
+            transition: 'background-color 0.2s',
+            color: statusColor,
+            opacity: 0.6
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.opacity = '1';
+            e.currentTarget.style.backgroundColor = 'rgba(0, 0, 0, 0.1)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.opacity = '0.6';
+            e.currentTarget.style.backgroundColor = 'transparent';
+          }}
+          aria-label="Cerrar banner"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M18 6L6 18M6 6L18 18"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      )}
 
       <div className="banner-content">
         {/* Mensaje sin emojis */}
