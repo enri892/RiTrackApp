@@ -1,33 +1,45 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './RiderCreateModal.css';
 import SuccessModal from '../../success/SuccessModal';
-import { getCities, getApiConfig, getStartingPointIds } from '../../../../config/companies';
-import { VEHICLE_TYPES, VALIDATION_RULES, getAllRelatedCityIds } from '../../../../utils/constants';
-function RiderCreateModal({ isOpen, onClose, company }) {
+import { VEHICLE_TYPES, VALIDATION_RULES } from '../../../../utils/constants';
+import { ridersApi } from '../../../../services/api';
+import { getTenantSettings, getRiderLimitInfo } from '../../../../services/tenantService';
+import { ALL_GLOVO_CITIES_RAW } from '../../../../utils/glovoCities';
+
+function RiderCreateModal({ isOpen, onClose }) {
     const [loading, setLoading] = useState(false);
+    const [loadingSettings, setLoadingSettings] = useState(true);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [activeTab, setActiveTab] = useState('basic');
     const [successModalData, setSuccessModalData] = useState(null);
     const [showSuccessModal, setShowSuccessModal] = useState(false);
+
+    // Estados para configuración dinámica del tenant
+    const [tenantSettings, setTenantSettings] = useState(null);
+    const [availableCities, setAvailableCities] = useState([]);
+    const [allStartingPoints, setAllStartingPoints] = useState([]);
+
+    // ✅ NUEVO: Estado para límite de riders
+    const [riderLimitInfo, setRiderLimitInfo] = useState(null);
+    const [isBlocked, setIsBlocked] = useState(false);
     // Estado completo del formulario
     const [formData, setFormData] = useState({
         // Datos básicos - nombre ahora es opcional
         name: '',
         email: '',
         password: '',
+        phone: '',
         // Datos opcionales
         bankData: '',
         cityId: '',
 
         // Contrato
         contract: {
-            contractId: '',
             jobTitle: 'RIDER',
             cityId: '',
-            vehicleType: '',
-            timeZone: 'Europe/Madrid'
+            vehicleType: ''
         },
 
         // Arrays
@@ -52,10 +64,56 @@ function RiderCreateModal({ isOpen, onClose, company }) {
             religion: '0'
         }
     });
-    const allStartingPoints = getStartingPointIds(company);
-    const cities = getCities(company);
-    const vehicleTypes = VEHICLE_TYPES;
-    const urls = getApiConfig(company);
+
+    // Cargar configuración del tenant dinámicamente
+    useEffect(() => {
+        const loadTenantConfiguration = async () => {
+            if (!isOpen) return;
+
+            setLoadingSettings(true);
+            setError('');
+
+            try {
+                // Obtener configuración del tenant desde el backend
+                const settings = await getTenantSettings();
+                setTenantSettings(settings);
+
+                // Filtrar ciudades disponibles basándose en las ciudades activas del tenant
+                const cities = settings.activeCityIds
+                    .map(cityId => ALL_GLOVO_CITIES_RAW[cityId])
+                    .filter(Boolean);
+                setAvailableCities(cities);
+
+                // Obtener starting points de todas las ciudades activas
+                // Nota: Los starting points se obtendrán dinámicamente desde Glovo API
+                // Por ahora usamos una lista vacía hasta implementar el endpoint
+                setAllStartingPoints([]);
+
+                // ✅ NUEVO: Verificar límite de riders
+                const limitInfo = await getRiderLimitInfo();
+                setRiderLimitInfo(limitInfo);
+
+                // Bloquear si el warning ha expirado
+                if (limitInfo.warning && limitInfo.warning.isExpired) {
+                    setIsBlocked(true);
+                    setError(`No puedes crear más riders. Has excedido el límite de tu plan (${limitInfo.warning.excessCount} riders de más) y el período de gracia ha expirado. Por favor, actualiza tu plan en HargosWeb.`);
+                } else if (limitInfo.warning && !limitInfo.warning.isExpired) {
+                    // Mostrar advertencia pero permitir creación
+                    const daysRemaining = Math.ceil((new Date(limitInfo.warning.expiresAt) - new Date()) / (1000 * 60 * 60 * 24));
+                    setError(`ADVERTENCIA: Has excedido tu límite de riders en ${limitInfo.warning.excessCount}. Tienes ${daysRemaining} días restantes de período de gracia. Actualiza tu plan pronto.`);
+                } else {
+                    setIsBlocked(false);
+                }
+
+            } catch (err) {
+                setError('Error al cargar la configuración del tenant. Por favor, intente nuevamente.');
+            } finally {
+                setLoadingSettings(false);
+            }
+        };
+
+        loadTenantConfiguration();
+    }, [isOpen]);
 
 // Manejar cambios en el formulario
 const handleChange = (field, value) => {
@@ -75,26 +133,16 @@ const handleChange = (field, value) => {
         }
     }
 
+    // Ciudad: solo actualizar el cityId, sin relación con starting points
     if (field === "contract.cityId") {
-        // Cuando se selecciona una ciudad, seleccionar TODOS los starting points de esa ciudad
-        // Usar el mapeo de IDs para soportar zone_id y city_id de Glovo
-        const relatedCityIds = getAllRelatedCityIds(parseInt(value));
-
-        const cityStartingPoints = allStartingPoints
-            .filter(sp => relatedCityIds.includes(sp.city_id))
-            .map(sp => sp.id);
-
-        // Actualizar el formulario con la nueva ciudad Y todos sus starting points
         setFormData(prev => ({
             ...prev,
             contract: {
                 ...prev.contract,
                 cityId: value
-            },
-            startingPointIds: cityStartingPoints // Seleccionar todos automáticamente
+            }
         }));
-
-        return; // Importante: return para no ejecutar el código de abajo
+        return;
     }
     
     if (field.includes('.')) {
@@ -165,121 +213,85 @@ const handleChange = (field, value) => {
             if (!VALIDATION_RULES.password.regex.test(formData.password)) {
                 throw new Error(VALIDATION_RULES.password.message);
             }
-            // Validación del teléfono
-            const OperationalPhoneToValidate = formData.fields.operational_phone_number.startsWith('+') ? formData.fields.operational_phone_number : `+34${formData.phone.operational_phone_number}`;
-            if (!/^\+?[0-9]{9,15}$/.test(OperationalPhoneToValidate)) {
-                throw new Error('El teléfono debe tener entre 9 y 15 dígitos');
+
+            // Validación del teléfono principal si se proporciona
+            if (formData.phone && formData.phone.trim()) {
+                const phoneToValidate = formData.phone.startsWith('+') ? formData.phone : `+34${formData.phone}`;
+                if (!/^\+?[0-9]{9,15}$/.test(phoneToValidate)) {
+                    throw new Error('El teléfono principal debe tener entre 9 y 15 dígitos');
+                }
             }
 
-            // Reemplaza tu sección de construcción del payload con esto:
+            // Validación del teléfono operativo si se proporciona
+            if (formData.fields.operational_phone_number && formData.fields.operational_phone_number.trim()) {
+                const operationalPhoneToValidate = formData.fields.operational_phone_number.startsWith('+')
+                    ? formData.fields.operational_phone_number
+                    : `+34${formData.fields.operational_phone_number}`;
+                if (!/^\+?[0-9]{9,15}$/.test(operationalPhoneToValidate)) {
+                    throw new Error('El teléfono operativo debe tener entre 9 y 15 dígitos');
+                }
+            }
 
-            // Construir el payload
+            // Construir el payload según el formato esperado por RiderCreateDto
             const payload = {
-                // Campos básicos - nombre y email ahora son opcionales
-                ...(formData.name.trim() && { name: formData.name.trim() }),
-                ...(formData.email.trim() && { email: formData.email.trim() }),
+                // Campos básicos - nombre y email se generan automáticamente en el backend
+                // NO enviar name ni email para que el backend los genere
                 password: formData.password,
-                // Campos opcionales
-                ...(formData.bankData && { bankData: formData.bankData }),
-                cityId: parseInt(formData.cityId) || parseInt(formData.contract.cityId) || 902,
 
-                // Contrato - con spread condicional para contractId
+                // Teléfono principal (phone_number en el backend)
+                ...(formData.phone && formData.phone.trim() && {
+                    phone: formData.phone.startsWith('+') ? formData.phone : `+34${formData.phone}`
+                }),
+
+                // Campos opcionales
+                ...(formData.bankData && formData.bankData.trim() && { bankData: formData.bankData }),
+                ...(formData.cityId && { cityId: parseInt(formData.cityId) }),
+
+                // Contrato (requerido)
                 contract: {
-                    ...(formData.contract.contractId && {
-                        contractId: parseInt(formData.contract.contractId)
-                    }),
+                    // startAt y contractId se generan automáticamente en el backend
                     jobTitle: formData.contract.jobTitle || "RIDER",
-                    cityId: parseInt(formData.contract.cityId) || 902,
-                    vehicleType: formData.contract.vehicleType || "MOTORBIKE",
-                    timeZone: formData.contract.timeZone || "Europe/Madrid"
+                    cityId: parseInt(formData.contract.cityId),
+                    ...(formData.contract.vehicleType && formData.contract.vehicleType.trim() && {
+                        vehicleType: formData.contract.vehicleType
+                    })
                 },
 
-                // Arrays
-                vehicleTypeIds: formData.vehicleTypeIds.length > 0
-                    ? formData.vehicleTypeIds
-                    : [5, 1, 3, 2],
-
+                // Arrays opcionales
+                ...(formData.vehicleTypeIds.length > 0 && {
+                    vehicleTypeIds: formData.vehicleTypeIds
+                }),
                 ...(formData.startingPointIds.length > 0 && {
                     startingPointIds: formData.startingPointIds
                 }),
-                // Fields - también con spread condicional
-                fields: {
-                    material_received: formData.fields.material_received || "FALSE",
-                    hasbox: formData.fields.hasbox || "FALSE",
-                    mcc: formData.fields.mcc || "FALSE",
-                    irpf: formData.fields.irpf || "0",
-                    religion: formData.fields.religion || "0",
-                    operational_phone_number: formData.fields.operational_phone_number,
-                    ...(formData.fields.glovo_id && { glovo_id: formData.fields.glovo_id }),
-                    ...(formData.fields.dni && { dni: formData.fields.dni }),
-                    ...(formData.fields.birth_date && { birth_date: formData.fields.birth_date }),
-                    ...(formData.fields.social_security_number && { social_security_number: formData.fields.social_security_number }),
-                    ...(formData.fields.iban || formData.bankData ? {
-                        iban: formData.fields.iban || formData.bankData
-                    } : {})
-                }
+
+                // Fields personalizados como objeto plano (el backend los procesa)
+                ...(Object.keys(formData.fields).some(key => formData.fields[key]) && {
+                    fields: Object.entries(formData.fields)
+                        .filter(([_, value]) => value && value.trim && value.trim() !== '')
+                        .reduce((acc, [key, value]) => {
+                            acc[key] = value;
+                            return acc;
+                        }, {})
+                })
             };
 
-            const response = await fetch(`${urls.base}/riders/create`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            });
+            // Usar el servicio de API en lugar de fetch directo
+            const response = await ridersApi.create(payload);
 
-            const data = await response.json();
-
-            if (!response.ok) {
-                let errorMessage = 'Error al crear rider';
-
-                // Revisar si hay errores de validación específicos
-                if (data.validation_errors) {
-                    const validationMessages = Object.entries(data.validation_errors)
-                        .map(([field, message]) => {
-                            // Traducir nombres de campos al español
-                            const fieldNames = {
-                                'password': 'Contraseña',
-                                'phone': 'Teléfono',
-                                'email': 'Email',
-                                'name': 'Nombre',
-                                'bankData': 'Datos bancarios'
-                            };
-                            const fieldName = fieldNames[field] || field;
-                            return `${fieldName}: ${message}`;
-                        })
-                        .join(', ');
-                    errorMessage = validationMessages;
-                }
-                // Parsear diferentes tipos de errores del backend
-                else if (data.details) {
-                    // Errores específicos de la API de Glovo
-                    if (data.details.includes('Weak password')) {
-                        errorMessage = 'Contraseña débil: debe tener al menos 10 caracteres con mayúscula, minúscula, número y símbolo especial';
-                    } else if (data.details.includes('First and last name required')) {
-                        errorMessage = 'El nombre debe incluir nombre y apellido';
-                    } else if (formData.email && data.details.includes('email or phone number may already be in use')) {
-                        errorMessage = 'El email o teléfono ya está en uso. Verifique los datos o deje el email vacío para generar uno automático';
-                    } else if (formData.email && data.details.includes('email') && data.details.includes('already be in use')) {
-                        errorMessage = 'El email ' + formData.email + ' ya está en uso. Déjelo vacío para generar uno automático o use otro email';
-                    } else if (data.details.includes('phone') && data.details.includes('already be in use')) {
-                        errorMessage = 'El teléfono ' + formData.phone + ' ya está en uso por otro rider';
-                    }
-                } else if (data.message && data.message !== 'Por favor revise los datos e intente nuevamente') {
-                    errorMessage = data.message;
-                }
-
-                throw new Error(errorMessage);
-            }
+            // El servicio de API ya maneja errores y lanza excepciones
+            // Si llegamos aquí, el rider fue creado exitosamente
+            const data = response.data || response;
 
             setSuccess(true);
 
             // Notificar éxito con modal
             if (data.data && data.data.id) {
                 const createdName = data.data.name || 'Nombre generado automáticamente';
-                const wasAutoGenerated = !formData.name.trim();
-                const wasEmailGenerated = !formData.email.trim();
+
+                // El nombre y email SIEMPRE se generan automáticamente ahora
+                const wasAutoGenerated = true;
+                const wasEmailGenerated = true;
 
                 // Preparar datos para el modal de éxito
                 setSuccessModalData({
@@ -301,8 +313,12 @@ const handleChange = (field, value) => {
             }
 
         } catch (err) {
-            console.error('❌ Error:', err);
-            setError(err.message);
+            // ✅ NUEVO: Manejo especial para error 403 (límite de riders excedido)
+            if (err.status === 403 || err.message.toLowerCase().includes('límite') || err.message.toLowerCase().includes('limit')) {
+                setError('❌ Límite de riders alcanzado. No puedes crear más riders con tu plan actual. Por favor, actualiza tu suscripción en HargosWeb para aumentar el límite.');
+            } else {
+                setError(err.message);
+            }
         } finally {
             setLoading(false);
         }
@@ -314,22 +330,31 @@ const handleChange = (field, value) => {
             name: '',
             email: '',
             password: '',
+            phone: '',
             bankData: '',
             cityId: '',
             contract: {
-                contractId: '',
                 jobTitle: 'RIDER',
                 cityId: '',
-                vehicleType: '',
-                timeZone: 'Europe/Madrid'
+                vehicleType: ''
             },
             vehicleTypeIds: [],
             startingPointIds: [],
             fields: {
+                glovo_id: '',
+                dni: '',
                 birth_date: '',
+                address_city: '',
+                address_postcode: '',
+                address_street: '',
                 operational_phone_number: '',
                 iban: '',
                 social_security_number: '',
+                hasbox: 'FALSE',
+                material_received: 'FALSE',
+                mcc: 'FALSE',
+                irpf: '0',
+                religion: '0'
             }
         });
         setError('');
@@ -362,6 +387,37 @@ const handleChange = (field, value) => {
                         </div>
                     )}
 
+                    {/* Advertencia cuando quedan pocos riders disponibles (2% o menos) */}
+                    {riderLimitInfo && riderLimitInfo.limit && (() => {
+                        const remaining = riderLimitInfo.limit - riderLimitInfo.currentCount;
+                        const remainingPercentage = (remaining / riderLimitInfo.limit) * 100;
+                        if (remaining > 0 && remainingPercentage <= 2) {
+                            return (
+                                <div className="alert alert-warning" style={{
+                                    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                                    borderLeft: '4px solid #f59e0b',
+                                    padding: '12px 16px',
+                                    marginBottom: '16px',
+                                    borderRadius: '4px',
+                                    color: '#f59e0b',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '12px'
+                                }}>
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0 }}>
+                                        <path d="M12 2L1 21H23L12 2Z" fill="#f59e0b" fillOpacity="0.2" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                                        <path d="M12 9V13" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round"/>
+                                        <circle cx="12" cy="17" r="1" fill="#f59e0b"/>
+                                    </svg>
+                                    <span>
+                                        <strong>Advertencia:</strong> Te quedan solo <strong>{remaining}</strong> {remaining === 1 ? 'rider disponible' : 'riders disponibles'} antes de alcanzar el límite de tu plan ({riderLimitInfo.currentCount}/{riderLimitInfo.limit}).
+                                    </span>
+                                </div>
+                            );
+                        }
+                        return null;
+                    })()}
+
                     {/* Tabs */}
                     <div className="tabs-navigation">
                         <button
@@ -390,7 +446,7 @@ const handleChange = (field, value) => {
                             className={activeTab === 'vehicles' ? 'active' : ''}
                             onClick={() => setActiveTab('vehicles')}
                         >
-                            Vehículos y Puntos de Inicio
+                            Vehículos
                         </button>
                     </div>
 
@@ -400,32 +456,36 @@ const handleChange = (field, value) => {
                             <h3>Información Básica</h3>
                             <div className="form-grid">
                                 <div className="form-group">
-                                    <label>Nombre Completo *<span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
+                                    <label>Nombre Completo <span style={{ color: '#888', fontSize: '12px' }}>(se genera automáticamente)</span></label>
                                     <input
-                                        disabled
                                         type="text"
                                         value={formData.name}
                                         onChange={(e) => handleChange('name', e.target.value)}
-                                        placeholder="Dejar vacío para generar automáticamente"
+                                        placeholder="Se generará automáticamente al crear"
+                                        disabled
                                         style={{
-                                            opacity: 0.5,
+                                            backgroundColor: '#1a1a1a',
+                                            cursor: 'not-allowed',
+                                            opacity: 0.6
                                         }}
                                     />
-                                    <small>Se generará como "Arendel [número]" si no se especifica. Si proporciona nombre, debe incluir apellidos.</small>
+                                    <small>El nombre se genera automáticamente por el sistema</small>
                                 </div>
                                 <div className="form-group">
-                                    <label>Email *<span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
+                                    <label>Email <span style={{ color: '#888', fontSize: '12px' }}>(se genera automáticamente)</span></label>
                                     <input
-                                        disabled
                                         type="email"
                                         value={formData.email}
                                         onChange={(e) => handleChange('email', e.target.value)}
-                                        placeholder="Dejar vacío para generar automáticamente"
+                                        placeholder="Se generará automáticamente al crear"
+                                        disabled
                                         style={{
-                                            opacity: 0.5,
+                                            backgroundColor: '#1a1a1a',
+                                            cursor: 'not-allowed',
+                                            opacity: 0.6
                                         }}
                                     />
-                                    <small>Se generará como arendeltech+[número]@gmail.com si no se especifica</small>
+                                    <small>El email se genera automáticamente por el sistema</small>
                                 </div>
                                 <div className="form-group">
                                     <label>Contraseña *</label>
@@ -449,23 +509,48 @@ const handleChange = (field, value) => {
                                                 background: 'transparent',
                                                 border: 'none',
                                                 cursor: 'pointer',
-                                                color: '#888'
+                                                color: '#888',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                padding: '4px'
                                             }}
+                                            aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                                         >
-                                            {showPassword ? '👁️' : '👁️‍🗨️'}
+                                            {showPassword ? (
+                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                                                    <line x1="1" y1="1" x2="23" y2="23"/>
+                                                </svg>
+                                            ) : (
+                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                                    <circle cx="12" cy="12" r="3"/>
+                                                </svg>
+                                            )}
                                         </button>
                                     </div>
                                     <small>Debe incluir: mayúscula, minúscula, número y símbolo especial</small>
                                 </div>
                                 <div className="form-group">
-                                    <label>Teléfono Operativo *</label>
+                                    <label>Teléfono Principal <span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
+                                    <input
+                                        type="tel"
+                                        value={formData.phone}
+                                        onChange={(e) => handleChange('phone', e.target.value)}
+                                        placeholder="+34612345678"
+                                    />
+                                    <small>9-15 dígitos (se añadirá +34 si no incluye prefijo)</small>
+                                </div>
+                                <div className="form-group">
+                                    <label>Teléfono Operativo <span style={{ color: '#888', fontSize: '12px' }}>(opcional)</span></label>
                                     <input
                                         type="tel"
                                         value={formData.fields.operational_phone_number}
                                         onChange={(e) => handleChange('fields.operational_phone_number', e.target.value)}
                                         placeholder="+34612345678"
                                     />
-                                    <small>Por defecto igual al principal</small>
+                                    <small>Por defecto igual al principal si no se especifica</small>
                                 </div>
                                 <div className="form-group">
                                     <label>IBAN / Datos Bancarios</label>
@@ -492,27 +577,24 @@ const handleChange = (field, value) => {
                     value={formData.contract.cityId}
                     onChange={(e) => handleChange('contract.cityId', e.target.value)}
                     required
+                    disabled={loadingSettings}
                 >
-                    <option value="">Seleccionar ciudad...</option>
-                    {cities.map(city => (
+                    <option value="">
+                        {loadingSettings ? 'Cargando ciudades...' : 'Seleccionar ciudad...'}
+                    </option>
+                    {availableCities.map(city => (
                         <option key={city.id} value={city.id}>
                             {city.name} (ID: {city.id})
                         </option>
                     ))}
                 </select>
+                {!loadingSettings && availableCities.length === 0 && (
+                    <small style={{ color: '#ff6b6b' }}>
+                        No hay ciudades configuradas para este tenant. Configure las ciudades en ajustes.
+                    </small>
+                )}
             </div>
-            
-            <div className="form-group">
-                <label>ID del Contrato</label>
-                <input
-                    disabled
-                    type="number"
-                    value={formData.contract.contractId}
-                    onChange={(e) => handleChange('contract.contractId', e.target.value)}
-                    placeholder={company === 'arendel' ? "344 (por defecto)" : "378 (por defecto)"}
-                />
-            </div>
-            
+
             <div className="form-group">
                 <label>Puesto / Job Title</label>
                 <input
@@ -522,125 +604,6 @@ const handleChange = (field, value) => {
                     placeholder="RIDER"
                 />
             </div>
-            
-            <div className="form-group">
-                <label>Zona Horaria</label>
-                <select
-                    value={formData.contract.timeZone}
-                    onChange={(e) => handleChange('contract.timeZone', e.target.value)}
-                >
-                    <option value="Europe/Madrid">Madrid</option>
-                    <option value="Europe/London">Londres</option>
-                    <option value="Europe/Paris">París</option>
-                </select>
-            </div>
-
-            {/* PUNTOS DE INICIO - OCUPA TODO EL ANCHO Y ALTO NECESARIO */}
-<div className="form-group" style={{ gridColumn: '1 / -1' }}>
-    {!formData.contract.cityId ? (
-        <p className='selection-city-before'>
-            Seleccione una ciudad de contrato para escoger sus puntos de inicio.
-        </p>
-    ) : (
-        <>
-            <label style={{ 
-                fontSize: '15px', 
-                fontWeight: '600', 
-                color: '#cccccc',
-                marginBottom: '10px',
-                display: 'block'
-            }}>
-                Puntos de Inicio
-            </label>
-            
-            <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
-                gap: '8px',
-                padding: '15px',
-                backgroundColor: '#0f0f0f',
-                border: '1px solid #333333',
-                borderRadius: '6px',
-                minHeight: '120px'
-                /* Sin maxHeight ni overflow */
-            }}>
-                {(() => {
-                    // Usar mapeo de IDs para soportar zone_id y city_id de Glovo
-                    const relatedCityIds = getAllRelatedCityIds(parseInt(formData.contract.cityId));
-                    return getStartingPointIds(company)
-                        .filter(sp => relatedCityIds.includes(sp.city_id))
-                        .map(sp => (
-                        <label
-                            key={sp.id}
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                padding: '8px 12px',
-                                backgroundColor: formData.startingPointIds.includes(sp.id) 
-                                    ? '#262626' : '#0f0f0f',
-                                borderRadius: '4px',
-                                border: formData.startingPointIds.includes(sp.id)
-                                    ? '1px solid #555555' : '1px solid #333333',
-                                color: formData.startingPointIds.includes(sp.id) 
-                                    ? '#ffffff' : '#cccccc',
-                                height: 'fit-content'
-                            }}
-                            onMouseEnter={(e) => {
-                                if (!formData.startingPointIds.includes(sp.id)) {
-                                    e.currentTarget.style.backgroundColor = '#1a1a1a';
-                                }
-                            }}
-                            onMouseLeave={(e) => {
-                                if (!formData.startingPointIds.includes(sp.id)) {
-                                    e.currentTarget.style.backgroundColor = '#0f0f0f';
-                                }
-                            }}
-                        >
-                            <input
-                                disabled
-                                type="checkbox"
-                                value={sp.id}
-                                checked={formData.startingPointIds.includes(sp.id)}
-                                onChange={(e) => {
-                                    const id = parseInt(e.target.value);
-                                    if (e.target.checked) {
-                                        handleChange('startingPointIds', [...formData.startingPointIds, id]);
-                                    } else {
-                                        handleChange('startingPointIds', formData.startingPointIds.filter(i => i !== id));
-                                    }
-                                }}
-                                style={{
-                                    marginRight: '8px',
-                                    width: '16px',
-                                    height: '16px',
-                                    accentColor: '#666666'
-                                }}
-                            />
-                            <span style={{
-                                fontSize: '13px',
-                                fontWeight: formData.startingPointIds.includes(sp.id) ? '500' : '400',
-                                whiteSpace: 'nowrap'
-                            }}>
-                                {sp.name}
-                            </span>
-                        </label>
-                    ));
-                })()}
-            </div>
-            
-            <small style={{ 
-                display: 'block',
-                marginTop: '8px',
-                color: formData.startingPointIds.length === 0 ? '#ff6b6b' : '#51cf66'
-            }}>
-                {formData.startingPointIds.length === 0 
-                    ? 'Seleccione al menos un punto de inicio para que el rider pueda trabajar'
-                    : ` ${formData.startingPointIds.length} punto(s) seleccionado(s)`
-                }
-            </small>
-        </>
-    )}
-</div>
         </div>
     </div>
 )}
@@ -678,18 +641,6 @@ const handleChange = (field, value) => {
                                         placeholder="ES1234567890123456789012"
                                     />
                                 </div>
-                                <div className="form-group">
-                                    <label>Teléfono <span style={{ color: '#ff4444' }}>*</span></label>
-                                    <input
-                                        disabled
-                                        type="tel"
-                                        value={formData.phone}
-                                        onChange={(e) => handleChange('phone', e.target.value)}
-                                        placeholder="+34678123456"
-                                        required
-                                    />
-                                    <small>9-15 dígitos (se añadirá +34 si no incluye prefijo)</small>
-                                </div>
                             </div>
                         </div>
                     )}
@@ -699,39 +650,75 @@ const handleChange = (field, value) => {
                         <div className="form-section">
                             <h3>Vehículos</h3>
 
-                            <div className="form-group">
-                                <label>Tipos de Vehículo Permitidos</label>
-                                <div className="checkbox-group">
-                                    {vehicleTypes.map(vehicle => (
-                                        <label key={vehicle.id} className="checkbox-label"
-                                            style={{ display: 'flex', alignItems: 'center', fontSize: 17 }}
-                                        >
-                                            <input
-                                                style={{ marginRight: 5 }}
-                                                type="checkbox"
-                                                checked={formData.vehicleTypeIds.includes(vehicle.id)}
-                                                onChange={() => handleVehicleTypeChange(vehicle.id)}
-                                            />
-                                            {vehicle.name}
-                                        </label>
-                                    ))}
+                            {loadingSettings ? (
+                                <div style={{ textAlign: 'center', padding: '20px', color: '#999' }}>
+                                    Cargando vehículos disponibles...
                                 </div>
-                                <small>Por defecto: [5, 1, 3, 2] - Electric Bicycle, Bicycle, Motorbike, Car</small>
-                            </div>
+                            ) : (
+                                <div className="form-group">
+                                    <label>Tipos de Vehículo Permitidos</label>
+                                    {VEHICLE_TYPES && VEHICLE_TYPES.length > 0 ? (
+                                        <div className="checkbox-group">
+                                            {VEHICLE_TYPES.map(vehicle => (
+                                                <label key={vehicle.id} className="checkbox-label"
+                                                    style={{ display: 'flex', alignItems: 'center', fontSize: 17 }}
+                                                >
+                                                    <input
+                                                        style={{ marginRight: 5 }}
+                                                        type="checkbox"
+                                                        checked={formData.vehicleTypeIds.includes(vehicle.id)}
+                                                        onChange={() => handleVehicleTypeChange(vehicle.id)}
+                                                    />
+                                                    {vehicle.name}
+                                                </label>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <p style={{ color: '#ff6b6b' }}>
+                                            No hay tipos de vehículo configurados para este tenant.
+                                        </p>
+                                    )}
+                                    <small>Seleccione los tipos de vehículo que el rider podrá usar</small>
+                                </div>
+                            )}
                         </div>
                     )}
                     {/* Botones */}
                     <div className="form-actions">
-                        <button type="button" onClick={resetForm} className="btn btn-reset">
+                        <button type="button" onClick={resetForm} className="btn btn-reset" disabled={isBlocked}>
                              Limpiar
                         </button>
                         <button type="button" onClick={onClose} className="btn btn-secondary">
                             Cancelar
                         </button>
-                        <button type="submit" className="btn btn-primary" disabled={loading}>
-                            {loading ? 'Creando...' : 'Crear Rider'}
+                        <button type="submit" className="btn btn-primary" disabled={loading || isBlocked}>
+                            {loading ? 'Creando...' : isBlocked ? '🔒 Bloqueado - Actualiza tu Plan' : 'Crear Rider'}
                         </button>
                     </div>
+
+                    {/* ✅ NUEVO: Mensaje de ayuda si está bloqueado */}
+                    {isBlocked && (
+                        <div style={{
+                            marginTop: '15px',
+                            padding: '12px',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            border: '1px solid rgba(239, 68, 68, 0.3)',
+                            borderRadius: '8px',
+                            textAlign: 'center'
+                        }}>
+                            <p style={{ margin: 0, color: '#ef4444', fontSize: '14px' }}>
+                                Para crear más riders, actualiza tu plan en{' '}
+                                <a
+                                    href="https://hargos.es/products"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ color: '#ef4444', fontWeight: 'bold', textDecoration: 'underline' }}
+                                >
+                                    HargosWeb
+                                </a>
+                            </p>
+                        </div>
+                    )}
                 </form>
             </div>
 

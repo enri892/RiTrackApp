@@ -10,13 +10,17 @@ import RidersGrid from "../../riders/RidersGrid";
 import RiderDetailModal from "../../riders/RiderDetailModal";
 import SlidingMenu from "../../layout/SlidingMenu";
 import RiderCreateModal from "../../riders/RiderCreateModal";
-import Metrics from "../../metrics/Metrics";
+import RiderLimitBanner from "../../riders/RiderLimitBanner/RiderLimitBanner";
+import RiderLimitExceededModal from "../../../common/RiderLimitExceededModal";
+import { Metrics } from "../../metrics";
 import ImportMetricsModal from "../../metrics/Import";
-import { useRidersFilter } from "../../hooks";
-import { ridersApi } from "../../../../services/api";
+import ConfigurationModal from "../../settings/ConfigurationModal/ConfigurationModal";
+import HelpModal from "../../layout/HelpModal/HelpModal";
+import useRidersFilter from "./hooks/useRidersFilter";
+import { ridersApi, API_URL } from "../../../../services/api";
 import { getJWT, getTenantId } from "../../../../utils/auth";
 import { extractTenantsFromJWT } from "../../../../utils/tenantUtils";
-import { getActiveCityIds } from "../../../../services/tenantService";
+import { getActiveCityIds, getRiderLimitInfo } from "../../../../services/tenantService";
 import { getTenantActiveCities } from "../../../../utils/glovoCities";
 
 /**
@@ -52,10 +56,79 @@ function Filter() {
         setTenantCities(cities);
       }
     } catch (error) {
-      console.error('Error cargando ciudades del tenant:', error);
       setTenantCities([]);
     }
   };
+
+  // ✅ NUEVO: Función para cargar el límite de riders desde HargosAuth
+  const loadRiderLimit = async () => {
+    try {
+      const limitInfo = await getRiderLimitInfo();
+
+      setRiderLimit(limitInfo.limit);
+      setCurrentRiderCount(limitInfo.currentCount);
+      setRiderLimitWarning(limitInfo.warning);
+
+      // Si hay un warning activo (excede el límite), verificar si debemos mostrar el modal
+      if (limitInfo.warning && !limitInfo.warning.isResolved && !limitInfo.withinLimit) {
+
+        // Verificar si ya se mostró el modal para este warning
+        const lastShownWarningId = localStorage.getItem('lastShownWarningId');
+        const currentWarningId = `${limitInfo.currentCount}-${limitInfo.limit}-${limitInfo.warning.expiresAt}`;
+
+        // Solo mostrar el modal si:
+        // 1. Es un warning nuevo (diferente al último mostrado)
+        // 2. O si el warning ha expirado (es crítico)
+        if (lastShownWarningId !== currentWarningId || limitInfo.warning.isExpired) {
+
+          // Guardar que ya mostramos este warning
+          localStorage.setItem('lastShownWarningId', currentWarningId);
+
+          // Disparar evento personalizado para que el modal se abra
+          // Usar un pequeño delay para que se muestre después de que el componente esté montado
+          setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('riderLimitExceeded', {
+              detail: {
+                currentCount: limitInfo.currentCount,
+                limit: limitInfo.limit,
+                excessCount: limitInfo.warning.excessCount,
+                message: limitInfo.warning.isExpired
+                  ? 'El período de gracia ha expirado. No puedes crear más riders.'
+                  : `Has excedido el límite de riders. Tienes un período de gracia activo.`,
+                warning: limitInfo.warning
+              }
+            }));
+          }, 500);
+        } else {
+        }
+      } else {
+      }
+    } catch (error) {
+      console.error('❌ [Filter] Error cargando límite de riders:', error);
+      // Si falla, no mostrar el banner (limit queda en null)
+      setRiderLimit(null);
+      setCurrentRiderCount(0);
+      setRiderLimitWarning(null);
+    }
+  };
+
+  // ✅ NUEVO: Effect para cargar límite de riders al montar el componente
+  React.useEffect(() => {
+    loadRiderLimit();
+  }, []);
+
+  // ✅ NUEVO: Escuchar evento de rider creado para actualizar el contador
+  React.useEffect(() => {
+    const handleRiderCreated = () => {
+      // Recargar límite de riders cuando se crea uno nuevo
+      loadRiderLimit();
+    };
+
+    window.addEventListener('riderCreated', handleRiderCreated);
+    return () => {
+      window.removeEventListener('riderCreated', handleRiderCreated);
+    };
+  }, []);
 
   // Use the custom hook for all rider data logic
   const {
@@ -87,7 +160,14 @@ function Filter() {
 
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [showMetricsModal, setShowMetricsModal] = useState(false);
+  const [showConfigModal, setShowConfigModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
   const [shouldSearchFromMap, setShouldSearchFromMap] = useState(false);
+
+  // ✅ NUEVO: Estados para límite de riders
+  const [riderLimit, setRiderLimit] = useState(null);
+  const [currentRiderCount, setCurrentRiderCount] = useState(0);
+  const [riderLimitWarning, setRiderLimitWarning] = useState(null);
 
   // ✅ Effect para escuchar eventos del mapa
   React.useEffect(() => {
@@ -126,7 +206,6 @@ function Filter() {
     try {
       await updateSingleRider(riderId);
     } catch (error) {
-      console.error('[Filter] Error refreshing rider:', error);
     }
   };
 
@@ -221,13 +300,13 @@ function Filter() {
         loadInitialData();
         break;
       case "settings":
-        // Aquí puedes abrir un modal de configuración
+        setShowConfigModal(true);
         break;
       case "metrics":
         setShowMetricsModal(true);
         break;
       case "help":
-        // Aquí puedes abrir documentación o modal de ayuda
+        setShowHelpModal(true);
         break;
       case "logout":
         await handleLogout();
@@ -256,12 +335,10 @@ function Filter() {
         // Redirigir al login
         window.location.href = "/app-management";
       } else {
-        console.error("❌ Error en logout:", response.status);
         // Incluso si falla, redirigir al login por seguridad
         window.location.href = "/app-management";
       }
     } catch (error) {
-      console.error("💥 Error de conexión en logout:", error);
       // En caso de error, redirigir al login de todas formas
       window.location.href = "/app-management";
     }
@@ -301,61 +378,21 @@ function Filter() {
   };
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        backgroundColor: "2d2d2d",
-        color: "#333",
-        overflow: "hidden",
-      }}
-    >
+    <div className="filter-main-container">
       {/* ✅ HEADER: RiTrack + Nombre de la Empresa */}
-      <div style={{
-        flexShrink: 0,
-        padding: "16px 20px",
-        backgroundColor: "#667eea",
-        display: "flex",
-        alignItems: "center",
-        gap: "1rem",
-        boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
-        zIndex: 11,
-      }}>
-        <div style={{
-          fontSize: "1.5rem",
-          fontWeight: "bold",
-          color: "white",
-        }}>
-          🏍️ RiTrack
+      <div className="ritrack-filter-header filter-header">
+        <div className="filter-header-logo">
+          RiTrack
         </div>
         {currentTenant && (
-          <div style={{
-            padding: "0.4rem 0.8rem",
-            backgroundColor: "rgba(255, 255, 255, 0.25)",
-            borderRadius: "0.375rem",
-            fontSize: "0.875rem",
-            fontWeight: "600",
-            color: "white",
-            textTransform: "uppercase",
-            letterSpacing: "0.5px",
-          }}>
+          <div className="filter-header-tenant">
             {currentTenant.orgShortName}
           </div>
         )}
       </div>
 
       {/* 🔑 SEARCH BAR COMPLETAMENTE FIJO */}
-      <div
-        style={{
-          flexShrink: 0,
-          padding: "20px",
-          backgroundColor: "#2d2d2d",
-          borderBottom: "1px solid #838383ff",
-          boxShadow: "0 2px 4px rgba(0,0,0,0.05)",
-          zIndex: 10,
-        }}
-      >
+      <div className="filter-searchbar-container">
         {/* ✅ Barra de búsqueda rápida */}
         <div id="optionHorizontal">
           <div className="buscadorDiv">
@@ -395,14 +432,7 @@ function Filter() {
                 name="employeeIdOnly"
                 value={idrider}
                 onChange={(e) => setIdRider(e.target.value)}
-                style={{
-                  background: "#2d2d2d",
-                  color: "#ffffffb9",
-                  border: "1px solid #7c7c7cff",
-                  padding: "8px 12px",
-                  borderRadius: "4px",
-                  outline: "none",
-                }}
+                className="filter-search-input"
               />
               <button onClick={handleQuickSearch}>
                 <svg
@@ -438,7 +468,7 @@ function Filter() {
           <div>
             <button type="button" onClick={toggleForm}>
               <svg
-                style={{ display: formVisible ? "none" : "block" }}
+                className={formVisible ? "filter-toggle-icon-hidden" : "filter-toggle-icon-visible"}
                 width="32"
                 height="32"
                 viewBox="0 0 32 32"
@@ -450,7 +480,7 @@ function Filter() {
                 />
               </svg>
               <svg
-                style={{ display: formVisible ? "block" : "none" }}
+                className={formVisible ? "filter-toggle-icon-visible" : "filter-toggle-icon-hidden"}
                 width="32"
                 height="32"
                 viewBox="0 0 32 32"
@@ -462,7 +492,7 @@ function Filter() {
                   fill="black"
                 />
                 <path
-                  d="M4.69338 2.79999L2.80005 4.67999L14.28 16.3867V24.3867C14.28 25.12 14.88 25.72 15.6134 25.72H18.28C19.0134 25.72 19.6134 25.12 19.6134 24.3867V21.4933L27.3201 29.2L29.2001 27.32L4.69338 2.79999Z"
+                  d="M4.69338 2.79999L2.80005 4.67999L14.28 16.3867V24.3867C14.28 25.12 14.88 25.72 15.6134 25.72H18.28C19.0134 25.72 19.6134 25.72 19.6134 24.3867V21.4933L27.3201 29.2L29.2001 27.32L4.69338 2.79999Z"
                   fill="black"
                 />
               </svg>
@@ -495,23 +525,11 @@ function Filter() {
       </div>
 
       {/* 📦 CONTENEDOR INTERNO CON SCROLL - Formulario, Status y Riders */}
-      <div
-        style={{
-          flex: 1,
-          overflow: "hidden auto",
-          backgroundColor: "#2d2d2d",
-          minHeight: 0,
-        }}
-      >
+      <div className="filter-scroll-container">
         {/* 🔧 CONTENEDOR para el formulario con animación */}
         <div
           ref={formRef}
-          style={{
-            overflow: "hidden",
-            height: formVisible ? "auto" : 0,
-            opacity: formVisible ? 1 : 0,
-            backgroundColor: "black",
-          }}
+          className={`filter-form-animation-container ${formVisible ? 'visible' : ''}`}
         >
           {formVisible && (
             <FilterForm
@@ -526,7 +544,7 @@ function Filter() {
         </div>
 
         {/* ✅ Contenido principal dentro del scroll */}
-        <div style={{ padding: "20px" }}>
+        <div className="filter-content-padding">
           {/* ✅ Mensajes de estado (loading, error) */}
           <StatusMessages
             loading={loading}
@@ -549,6 +567,24 @@ function Filter() {
             />
           )}
 
+          {/* ✅ NUEVO: Banner de límite de riders */}
+          {riderLimit && (
+            <RiderLimitBanner
+              currentCount={currentRiderCount}
+              limit={riderLimit}
+              warning={riderLimitWarning}
+              onUpgrade={() => {
+                // Redirigir a página de suscripción con el tenant ID
+                const tenantId = getTenantId();
+                if (tenantId) {
+                  window.location.href = `http://localhost:3000/subscription/${tenantId}`;
+                } else {
+                  window.location.href = 'http://localhost:3000/subscription/';
+                }
+              }}
+            />
+          )}
+
           {/* ✅ Grid de tarjetas de riders */}
           <RidersGrid
             riders={riders}
@@ -562,6 +598,8 @@ function Filter() {
         isOpen={menuOpen}
         onClose={closeMenu}
         onMenuAction={handleMenuAction}
+        currentRiderCount={currentRiderCount}
+        riderLimit={riderLimit}
       />
 
       {/* ✅ Modal de exportación */}
@@ -589,6 +627,7 @@ function Filter() {
       <Metrics
         isOpen={showMetricsModal}
         onClose={() => setShowMetricsModal(false)}
+        apiUrl={API_URL}
       />
 
       {/* Import Metrics Modal */}
@@ -597,6 +636,21 @@ function Filter() {
         onClose={() => setImportModalOpen(false)}
         onImportComplete={refresh}
       />
+
+      {/* Configuration Modal */}
+      <ConfigurationModal
+        isOpen={showConfigModal}
+        onClose={() => setShowConfigModal(false)}
+      />
+
+      {/* Help Modal */}
+      <HelpModal
+        isOpen={showHelpModal}
+        onClose={() => setShowHelpModal(false)}
+      />
+
+      {/* ✅ NUEVO: Modal de límite de riders excedido */}
+      <RiderLimitExceededModal />
     </div>
   );
 }

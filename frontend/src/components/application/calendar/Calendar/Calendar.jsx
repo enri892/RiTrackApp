@@ -30,8 +30,6 @@ export const Calendar = ({ riderId }) => {
       setDailyMetrics(data);
       setError(null);
     } catch (err) {
-      console.error("Error fetching daily metrics:", err);
-
       // Check if it's a 404 (no data for this day)
       if (err.status === 404) {
         setDailyMetrics(null);
@@ -68,8 +66,6 @@ export const Calendar = ({ riderId }) => {
         setMonthlyMetrics([]);
       }
     } catch (err) {
-      console.error("Error fetching month metrics:", err);
-
       // If 404, it means no data for this month
       if (err.status === 404) {
         setMonthlyMetrics([]);

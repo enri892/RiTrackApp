@@ -55,8 +55,7 @@
       "Bash(find:*)",
       "Bash(test:*)",
       "Bash(timeout 30 ./mvnw:*)",
-      "Bash(cat:*)",
-      "Bash(git stash:*)"
+      "Bash(cat:*)"
     ],
     "deny": [],
     "ask": []

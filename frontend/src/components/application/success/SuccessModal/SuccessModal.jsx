@@ -17,7 +17,6 @@ function SuccessModal({ isOpen, onClose, riderData }) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         } catch (err) {
-            console.error('Error al copiar:', err);
         }
     };
 

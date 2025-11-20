@@ -13,7 +13,7 @@ const HeaderForm = ({ isVisible, showContractMessage, formData }) => {
           </span>
           <br />
           <span className="bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 bg-clip-text text-transparent">
-            con Arendel
+            como rider
           </span>
         </h2>
 

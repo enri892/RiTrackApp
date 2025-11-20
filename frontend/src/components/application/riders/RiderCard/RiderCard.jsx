@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import './RiderCard.css';
 import { formatters } from '../../../../utils/formatters';
-import { STATUS_COLORS, CONTRACT_TYPES } from '../../../../utils/constants';
+import { CONTRACT_TYPES } from '../../../../utils/constants';
+import { useCustomColors } from '../../../../hooks/useCustomColors';
 
 function RiderCard({ rider, onClick }) {
+  // Hook de colores personalizados
+  const { getColor } = useCustomColors();
+
   // Destructurar todos los datos del rider
   const {
     riderId,
@@ -19,7 +23,6 @@ function RiderCard({ rider, onClick }) {
     if (onClick && riderId) {
       onClick(riderId);
     } else {
-      console.error("❌ onClick no definido o riderId faltante:", { onClick: !!onClick, riderId });
     }
   };
 
@@ -84,7 +87,7 @@ function RiderCard({ rider, onClick }) {
           <div
             className={`status-indicator ${isOnline ? 'online' : 'offline'}`}
             style={{
-              backgroundColor: STATUS_COLORS[status] || STATUS_COLORS.default,
+              backgroundColor: getColor(status),
               color: (status != "late" && status != "working" && status != "not_working") ? 'black' : 'white'
             }}
           >

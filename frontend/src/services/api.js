@@ -7,6 +7,7 @@ import { getJWT, getTenantId, clearAuthData } from '../utils/auth';
 
 // API Configuration
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+export const API_URL = `${API_BASE_URL}/api/v1`;
 
 /**
  * Custom error class for API errors
@@ -337,6 +338,22 @@ export const ridersApi = {
    */
   updateVehicles: (riderId, vehicleTypeIds) =>
     apiClient.put(`/api/v1/riders/${riderId}/vehicles`, { vehicle_type_ids: vehicleTypeIds }),
+
+  /**
+   * Block rider by removing all starting points
+   * @param {number} riderId - Rider ID
+   * @returns {Promise<Object>}
+   */
+  blockRider: (riderId) =>
+    apiClient.post(`/api/v1/riders/${riderId}/block`),
+
+  /**
+   * Unblock rider by assigning all starting points of their city
+   * @param {number} riderId - Rider ID
+   * @returns {Promise<Object>}
+   */
+  unblockRider: (riderId) =>
+    apiClient.post(`/api/v1/riders/${riderId}/unblock`),
 };
 
 export const riderLocationsApi = {
@@ -406,9 +423,112 @@ export const tenantApi = {
    * @returns {Promise<Object>}
    */
   validateCredentials: (credentials) => apiClient.post('/api/v1/tenant/onboarding/validate-credentials', credentials),
+
+  /**
+   * Get tenant settings (NEW - uses REST pattern)
+   * @returns {Promise<Object>} Current tenant settings
+   */
+  getSettings: () => apiClient.get('/api/v1/tenant/settings'),
+
+  /**
+   * Update tenant settings partially (NEW - uses REST pattern)
+   * Only updates the fields provided (null fields are ignored)
+   * @param {Object} settings - Partial settings to update
+   * @param {Array<number>} settings.activeCityIds - Active city IDs
+   * @param {string} settings.emailDomain - Email domain
+   * @param {string} settings.emailBase - Email base
+   * @param {string} settings.nameBase - Name base
+   * @param {Array<number>} settings.defaultVehicleTypeIds - Default vehicle type IDs
+   * @param {number} settings.companyId - Company ID
+   * @param {number} settings.contractId - Contract ID
+   * @param {string} settings.roosterBaseUrl - Rooster base URL
+   * @param {string} settings.liveBaseUrl - Live base URL
+   * @returns {Promise<Object>}
+   */
+  updateSettings: (settings) => apiClient.patch('/api/v1/tenant/settings', settings),
+
+  /**
+   * Get rider limit warning for current tenant
+   * Requires authentication (JWT)
+   * @returns {Promise<Object>} { currentCount, allowedLimit, excessCount, expiresAt, createdAt, isActive }
+   */
+  getRiderLimitWarning: () => apiClient.get('/api/v1/rider-limit/warning'),
+};
+
+export const userCityApi = {
+  /**
+   * Get cities assigned to current user
+   * @returns {Promise<Object>} User city assignment
+   */
+  getMyCities: () => apiClient.get('/api/v1/user-cities/me'),
+
+  /**
+   * Get cities assigned to specific user (TENANT_ADMIN only)
+   * @param {number} userId - User ID
+   * @returns {Promise<Object>} User city assignment
+   */
+  getUserCities: (userId) => apiClient.get(`/api/v1/user-cities/${userId}`),
+
+  /**
+   * Assign cities to a user (TENANT_ADMIN only)
+   * @param {number} userId - User ID
+   * @param {Array<number>} cityIds - Array of city IDs to assign
+   * @returns {Promise<Object>} Assignment result
+   */
+  assignCities: (userId, cityIds) =>
+    apiClient.post('/api/v1/user-cities/assign', { userId, cityIds }),
+
+  /**
+   * Remove a specific city from a user (TENANT_ADMIN only)
+   * @param {number} userId - User ID
+   * @param {number} cityId - City ID to remove
+   * @returns {Promise<Object>} Removal result
+   */
+  removeCity: (userId, cityId) =>
+    apiClient.delete(`/api/v1/user-cities/${userId}/cities/${cityId}`),
+
+  /**
+   * Remove all cities from a user (TENANT_ADMIN only)
+   * After this, user can see all cities
+   * @param {number} userId - User ID
+   * @returns {Promise<Object>} Removal result
+   */
+  removeAllCities: (userId) => apiClient.delete(`/api/v1/user-cities/${userId}`),
+
+  /**
+   * Get all users with their city assignments (TENANT_ADMIN only)
+   * @returns {Promise<Array>} Array of user city assignments
+   */
+  getAllUsersWithCities: () => apiClient.get('/api/v1/user-cities/all'),
 };
 
 export const metricsApi = {
+  // ===== UPLOAD ENDPOINTS =====
+
+  /**
+   * Upload daily metrics from CSV file
+   * @param {File} file - CSV file with daily metrics
+   * @returns {Promise<Object>} Upload result with created/updated/errors count
+   */
+  uploadDailyMetrics: (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiClient.upload('/api/v1/metrics/upload/daily', formData);
+  },
+
+  /**
+   * Upload weekly metrics from CSV file
+   * @param {File} file - CSV file with weekly metrics
+   * @returns {Promise<Object>} Upload result with created/updated/errors count
+   */
+  uploadWeeklyMetrics: (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiClient.upload('/api/v1/metrics/upload/weekly', formData);
+  },
+
+  // ===== DAILY METRICS ENDPOINTS =====
+
   /**
    * Get daily metrics for a rider on a specific day
    * @param {number} riderId - Rider ID
@@ -419,16 +539,103 @@ export const metricsApi = {
     apiClient.get(`/api/v1/metrics/daily/rider/${riderId}/day/${date}`),
 
   /**
-   * Get daily metrics for a rider within a date range
+   * Get daily metrics for all riders within a date range (paginated)
+   * @param {string} startDate - Start date in YYYY-MM-DD format
+   * @param {string} endDate - End date in YYYY-MM-DD format
+   * @param {number} page - Page number (default: 0)
+   * @param {number} size - Page size (default: 20)
+   * @returns {Promise<Object>} Paginated response with daily metrics totals per rider
+   */
+  getDailyMetricsAllRiders: (startDate, endDate, page = 0, size = 20) =>
+    apiClient.get('/api/v1/metrics/daily/date-range', {
+      startDate,
+      endDate,
+      page,
+      size
+    }),
+
+  /**
+   * Get daily metrics for a rider within a date range (paginated)
    * @param {number} riderId - Rider ID
    * @param {string} startDate - Start date in YYYY-MM-DD format
    * @param {string} endDate - End date in YYYY-MM-DD format
+   * @param {number} page - Page number (default: 0)
+   * @param {number} size - Page size (default: 20)
    * @returns {Promise<Object>} Paginated response with daily metrics
    */
-  getDailyMetricsRange: (riderId, startDate, endDate) =>
+  getDailyMetricsRange: (riderId, startDate, endDate, page = 0, size = 20) =>
     apiClient.get(`/api/v1/metrics/daily/rider/${riderId}/date-range`, {
       startDate,
+      endDate,
+      page,
+      size
+    }),
+
+  /**
+   * Get daily metrics summary for a rider (totals)
+   * @param {number} riderId - Rider ID
+   * @param {string} startDate - Start date in YYYY-MM-DD format
+   * @param {string} endDate - End date in YYYY-MM-DD format
+   * @returns {Promise<Object>} Aggregated totals for the date range
+   */
+  getDailyMetricsSummary: (riderId, startDate, endDate) =>
+    apiClient.get(`/api/v1/metrics/daily/rider/${riderId}/summary`, {
+      startDate,
       endDate
+    }),
+
+  // ===== WEEKLY METRICS ENDPOINTS =====
+
+  /**
+   * Get weekly metrics for a rider on a specific week
+   * @param {number} riderId - Rider ID
+   * @param {string} week - Week in YYYY-Www format (e.g., "2024-W01")
+   * @returns {Promise<Object>} Weekly metrics
+   */
+  getWeeklyMetrics: (riderId, week) =>
+    apiClient.get(`/api/v1/metrics/weekly/rider/${riderId}/week/${week}`),
+
+  /**
+   * Get weekly metrics for all riders in a specific week (paginated)
+   * @param {string} week - Week in YYYY-Www format (e.g., "2024-W01")
+   * @param {number} page - Page number (default: 0)
+   * @param {number} size - Page size (default: 20)
+   * @returns {Promise<Object>} Paginated response with weekly metrics
+   */
+  getWeeklyMetricsAllRiders: (week, page = 0, size = 20) =>
+    apiClient.get(`/api/v1/metrics/weekly/week/${week}`, {
+      page,
+      size
+    }),
+
+  /**
+   * Get weekly metrics summary for a rider (totals)
+   * @param {number} riderId - Rider ID
+   * @param {string} startWeek - Start week in YYYY-Www format
+   * @param {string} endWeek - End week in YYYY-Www format
+   * @returns {Promise<Object>} Aggregated totals for the week range
+   */
+  getWeeklyMetricsSummary: (riderId, startWeek, endWeek) =>
+    apiClient.get(`/api/v1/metrics/weekly/rider/${riderId}/summary`, {
+      startWeek,
+      endWeek
+    }),
+
+  /**
+   * Get weekly metrics for a rider within a week range (paginated)
+   * @param {number} riderId - Rider ID
+   * @param {string} startWeek - Start week in YYYY-Www format
+   * @param {string} endWeek - End week in YYYY-Www format
+   * @param {number} page - Page number (default: 0)
+   * @param {number} size - Page size (default: 20)
+   * @returns {Promise<Object>} Paginated response with weekly metrics
+   */
+  getWeeklyMetricsRange: (riderId, startWeek, endWeek, page = 0, size = 20) =>
+    apiClient.get(`/api/v1/metrics/weekly/rider/${riderId}/weeks`, {
+      startWeek,
+      endWeek,
+      page,
+      size
     }),
 };
 

@@ -49,6 +49,83 @@ const Tooltip = ({ text, isDarkMode }) => {
   );
 };
 
+// Componente Modal para el mensaje de límite
+const LimitModal = ({ isOpen, onClose, isDarkMode }) => {
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        onClick={onClose}
+      />
+
+      {/* Modal */}
+      <div className={`relative w-full max-w-md mx-4 rounded-2xl shadow-2xl transition-colors duration-300 ${
+        isDarkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-200'
+      }`}>
+        {/* Header */}
+        <div className={`flex items-center gap-3 p-6 border-b ${
+          isDarkMode ? 'border-gray-700' : 'border-gray-200'
+        }`}>
+          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-orange-500/20">
+            <svg
+              className="w-6 h-6 text-orange-500"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </div>
+          <div className="flex-1">
+            <h3 className={`text-lg font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+              Límite de ciudades alcanzado
+            </h3>
+          </div>
+          <button
+            onClick={onClose}
+            className={`p-2 rounded-lg transition-colors ${
+              isDarkMode ? 'hover:bg-gray-700 text-gray-400' : 'hover:bg-gray-100 text-gray-600'
+            }`}
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-6">
+          <p className={`text-sm leading-relaxed ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+            Solo puedes seleccionar hasta <span className="font-semibold text-orange-500">10 ciudades</span> para monitorear.
+          </p>
+          <p className={`text-sm mt-3 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+            Si necesitas deseleccionar una ciudad, puedes hacer clic en el botón <X className="w-3 h-3 inline" /> junto a su nombre en la lista de ciudades seleccionadas, o desmarcando el checkbox en la lista.
+          </p>
+          <div className={`mt-4 p-3 rounded-lg text-xs ${
+            isDarkMode ? 'bg-blue-900/30 border border-blue-700/50 text-blue-300' : 'bg-blue-50 border border-blue-200 text-blue-700'
+          }`}>
+            💡 Si necesitas monitorear más de 10 ciudades, por favor contacta con soporte: <a href="mailto:soporte@hargos.es" className="font-semibold underline hover:opacity-80">soporte@hargos.es</a>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className={`p-6 border-t ${isDarkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+          <button
+            onClick={onClose}
+            className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition-colors"
+          >
+            Entendido
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 /**
  * ✨ ONBOARDING PAGE - Con paleta de colores HargosWeb
  *
@@ -80,7 +157,7 @@ const OnboardingPage = () => {
     return saved ? JSON.parse(saved) : null;
   });
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCountry, setSelectedCountry] = useState('all');
+  const [showLimitModal, setShowLimitModal] = useState(false);
 
   // Form data con persistencia en localStorage
   const [pemFile, setPemFile] = useState(null);
@@ -90,11 +167,11 @@ const OnboardingPage = () => {
   const [keyId, setKeyId] = useState(() => {
     return localStorage.getItem('ritrack_onboarding_keyId') || '';
   });
+  const [emailBase, setEmailBase] = useState(() => {
+    return localStorage.getItem('ritrack_onboarding_emailBase') || '';
+  });
   const [emailDomain, setEmailDomain] = useState(() => {
     return localStorage.getItem('ritrack_onboarding_emailDomain') || '';
-  });
-  const [emailBase, setEmailBase] = useState(() => {
-    return localStorage.getItem('ritrack_onboarding_emailBase') || 'gmail.com';
   });
   const [nameBase, setNameBase] = useState(() => {
     return localStorage.getItem('ritrack_onboarding_nameBase') || '';
@@ -111,23 +188,43 @@ const OnboardingPage = () => {
 
   // Persistir datos del formulario en localStorage
   useEffect(() => {
-    if (clientId) localStorage.setItem('ritrack_onboarding_clientId', clientId);
+    if (clientId) {
+      localStorage.setItem('ritrack_onboarding_clientId', clientId);
+    } else {
+      localStorage.removeItem('ritrack_onboarding_clientId');
+    }
   }, [clientId]);
 
   useEffect(() => {
-    if (keyId) localStorage.setItem('ritrack_onboarding_keyId', keyId);
+    if (keyId) {
+      localStorage.setItem('ritrack_onboarding_keyId', keyId);
+    } else {
+      localStorage.removeItem('ritrack_onboarding_keyId');
+    }
   }, [keyId]);
 
   useEffect(() => {
-    if (emailDomain) localStorage.setItem('ritrack_onboarding_emailDomain', emailDomain);
-  }, [emailDomain]);
-
-  useEffect(() => {
-    if (emailBase) localStorage.setItem('ritrack_onboarding_emailBase', emailBase);
+    if (emailBase) {
+      localStorage.setItem('ritrack_onboarding_emailBase', emailBase);
+    } else {
+      localStorage.removeItem('ritrack_onboarding_emailBase');
+    }
   }, [emailBase]);
 
   useEffect(() => {
-    if (nameBase) localStorage.setItem('ritrack_onboarding_nameBase', nameBase);
+    if (emailDomain) {
+      localStorage.setItem('ritrack_onboarding_emailDomain', emailDomain);
+    } else {
+      localStorage.removeItem('ritrack_onboarding_emailDomain');
+    }
+  }, [emailDomain]);
+
+  useEffect(() => {
+    if (nameBase) {
+      localStorage.setItem('ritrack_onboarding_nameBase', nameBase);
+    } else {
+      localStorage.removeItem('ritrack_onboarding_nameBase');
+    }
   }, [nameBase]);
 
   useEffect(() => {
@@ -153,7 +250,6 @@ const OnboardingPage = () => {
     const tenantId = getTenantId();
 
     if (!jwt || !tenantId) {
-      console.error('[OnboardingPage] No JWT or tenantId found');
       clearAuthData();
       window.location.href = 'http://localhost:3000/dashboard/applications';
       return;
@@ -207,19 +303,11 @@ const OnboardingPage = () => {
 
       if (result.valid) {
         setValidationResult(result);
-
-        // ===== 🔍 MOSTRAR TODAS LAS CIUDADES EN CONSOLA =====
-
-        result.cities.forEach((city, index) => {
-        });
-
-
         setStep(2);
       } else {
         throw new Error('Credenciales inválidas');
       }
     } catch (err) {
-      console.error('[Onboarding] Error validando credenciales:', err);
       const errorMessage = await handleApiError(err);
       setError(errorMessage);
     } finally {
@@ -285,7 +373,6 @@ const OnboardingPage = () => {
         throw new Error('Error en la configuración');
       }
     } catch (err) {
-      console.error('[Onboarding] Error configurando tenant:', err);
       const errorMessage = await handleApiError(err);
       setError(errorMessage);
     } finally {
@@ -300,9 +387,9 @@ const OnboardingPage = () => {
         return prev.filter(id => id !== cityId);
       }
 
-      // Si ya hay 10 ciudades seleccionadas, no permitir más
+      // Si ya hay 10 ciudades seleccionadas, mostrar modal
       if (prev.length >= 10) {
-        alert('⚠️ Límite alcanzado: Solo puedes seleccionar hasta 10 ciudades.\n\nSi necesitas monitorear más ciudades, por favor contacta con soporte.');
+        setShowLimitModal(true);
         return prev;
       }
 
@@ -311,11 +398,15 @@ const OnboardingPage = () => {
     });
   };
 
+  const removeCity = (cityId) => {
+    setSelectedCities(prev => prev.filter(id => id !== cityId));
+  };
+
   const clearOnboardingData = () => {
     localStorage.removeItem('ritrack_onboarding_clientId');
     localStorage.removeItem('ritrack_onboarding_keyId');
-    localStorage.removeItem('ritrack_onboarding_emailDomain');
     localStorage.removeItem('ritrack_onboarding_emailBase');
+    localStorage.removeItem('ritrack_onboarding_emailDomain');
     localStorage.removeItem('ritrack_onboarding_nameBase');
     localStorage.removeItem('ritrack_onboarding_selectedCities');
     localStorage.removeItem('ritrack_onboarding_step');
@@ -330,7 +421,7 @@ const OnboardingPage = () => {
 
       // Si hay más de 10 ciudades filtradas, solo seleccionar las primeras 10
       if (citiesToSelect.length > 10) {
-        alert('⚠️ Límite alcanzado: Solo puedes seleccionar hasta 10 ciudades.\n\nSe seleccionarán las primeras 10 ciudades. Si necesitas monitorear más ciudades, por favor contacta con soporte.');
+        setShowLimitModal(true);
         setSelectedCities(citiesToSelect.slice(0, 10));
       } else {
         setSelectedCities(citiesToSelect);
@@ -338,28 +429,19 @@ const OnboardingPage = () => {
     }
   };
 
-  // Obtener países únicos
-  const countries = useMemo(() => {
-    if (!validationResult?.cities) return [];
-    const uniqueCountries = [...new Set(validationResult.cities.map(city => city.country_code))];
-    return uniqueCountries.sort();
-  }, [validationResult]);
-
-  // Filtrar ciudades por búsqueda y país
+  // Filtrar ciudades por búsqueda
   const filteredCities = useMemo(() => {
     if (!validationResult?.cities) return [];
 
     return validationResult.cities.filter(city => {
-      // Validar que city.name y city.country_code existen y son strings
       const cityName = city?.name || '';
       const countryCode = city?.country_code || '';
 
       const matchesSearch = cityName.toLowerCase().includes(searchQuery.toLowerCase()) ||
                            countryCode.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesCountry = selectedCountry === 'all' || countryCode === selectedCountry;
-      return matchesSearch && matchesCountry;
+      return matchesSearch;
     });
-  }, [validationResult, searchQuery, selectedCountry]);
+  }, [validationResult, searchQuery]);
 
   // Agrupar ciudades por país
   const citiesByCountry = useMemo(() => {
@@ -373,6 +455,14 @@ const OnboardingPage = () => {
     });
     return grouped;
   }, [filteredCities]);
+
+  // Obtener nombres de ciudades seleccionadas con IDs
+  const selectedCitiesData = useMemo(() => {
+    if (!validationResult?.cities) return [];
+    return selectedCities
+      .map(cityId => validationResult.cities.find(city => city.id === cityId))
+      .filter(Boolean);
+  }, [selectedCities, validationResult]);
 
   return (
     <div className={`min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 transition-colors duration-300 relative ${
@@ -526,16 +616,16 @@ const OnboardingPage = () => {
                 <label className={`block text-sm font-semibold mb-2 transition-colors duration-300 flex items-center ${
                   isDarkMode ? 'text-gray-300' : 'text-gray-700'
                 }`}>
-                  Dominio de Email *
+                  Base de Email *
                   <Tooltip
-                    text="Parte del email de tus riders antes del @. Por ejemplo, si tus riders tienen emails como 'rider123@miempresa.gmail.com', el dominio sería 'miempresa'."
+                    text="Parte del email de tus riders antes del @. Por ejemplo, si tus riders tienen emails como 'miempresa123@gmail.com', la base sería 'miempresa'."
                     isDarkMode={isDarkMode}
                   />
                 </label>
                 <input
                   type="text"
-                  value={emailDomain}
-                  onChange={(e) => setEmailDomain(e.target.value)}
+                  value={emailBase}
+                  onChange={(e) => setEmailBase(e.target.value)}
                   placeholder="ej: miempresa"
                   required
                   className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-300 ${
@@ -550,16 +640,16 @@ const OnboardingPage = () => {
                 <label className={`block text-sm font-semibold mb-2 transition-colors duration-300 flex items-center ${
                   isDarkMode ? 'text-gray-300' : 'text-gray-700'
                 }`}>
-                  Base de Email *
+                  Dominio de Email *
                   <Tooltip
-                    text="Dominio completo del proveedor de email. Por ejemplo: gmail.com, outlook.com, o el dominio de tu empresa si tienes email corporativo."
+                    text="Dominio completo del proveedor de email que va después del @. Por ejemplo: gmail.com, outlook.com, o el dominio de tu empresa si tienes email corporativo."
                     isDarkMode={isDarkMode}
                   />
                 </label>
                 <input
                   type="text"
-                  value={emailBase}
-                  onChange={(e) => setEmailBase(e.target.value)}
+                  value={emailDomain}
+                  onChange={(e) => setEmailDomain(e.target.value)}
                   placeholder="ej: gmail.com"
                   required
                   className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-300 ${
@@ -669,6 +759,52 @@ const OnboardingPage = () => {
                 )}
               </div>
 
+              {/* Ciudades Seleccionadas - Badges Horizontales con botón X */}
+              {selectedCities.length > 0 && (
+                <div className={`p-4 rounded-lg border transition-colors duration-300 ${
+                  isDarkMode ? 'bg-gray-800/50 border-gray-700' : 'bg-blue-50 border-blue-200'
+                }`}>
+                  <p className={`text-xs font-semibold uppercase tracking-wide mb-3 ${
+                    isDarkMode ? 'text-gray-400' : 'text-gray-600'
+                  }`}>
+                    Ciudades Seleccionadas ({selectedCities.length}/10)
+                  </p>
+                  <div
+                    className="flex flex-wrap gap-2"
+                  >
+                    {selectedCitiesData.map((city) => (
+                      <div
+                        key={city.id}
+                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border whitespace-nowrap transition-all duration-200"
+                        style={{
+                          background: '#3b82f6',
+                          borderColor: '#2563eb',
+                          color: '#ffffff',
+                          fontSize: '13px',
+                          fontWeight: '500'
+                        }}
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        {city.name}
+                        <button
+                          onClick={() => removeCity(city.id)}
+                          className="ml-1 p-0.5 rounded hover:bg-blue-700 transition-colors"
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            cursor: 'pointer',
+                            color: '#ffffff'
+                          }}
+                          title="Quitar ciudad"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Mensaje informativo sobre el límite */}
               {selectedCities.length >= 10 && (
                 <div className={`p-3 rounded-lg text-xs flex items-start gap-2 ${
@@ -679,12 +815,12 @@ const OnboardingPage = () => {
                     <line x1="12" y1="9" x2="12" y2="13"/>
                     <line x1="12" y1="17" x2="12.01" y2="17"/>
                   </svg>
-                  <span>Has alcanzado el límite de 10 ciudades. Si necesitas monitorear más ciudades, contacta con soporte.</span>
+                  <span>Has alcanzado el límite de 10 ciudades. Si necesitas monitorear más ciudades, contacta con soporte: <a href="mailto:soporte@hargos.es" className="font-semibold underline hover:opacity-80">soporte@hargos.es</a></span>
                 </div>
               )}
             </div>
 
-            {/* Cities list */}
+            {/* Cities list - Una por línea */}
             <div className={`max-h-96 overflow-y-auto rounded-lg border transition-colors duration-300 ${
               isDarkMode ? 'border-gray-700 bg-gray-900/50' : 'border-gray-300 bg-gray-50'
             }`} style={{
@@ -701,32 +837,33 @@ const OnboardingPage = () => {
                   {filteredCities.map(city => (
                     <label
                       key={city.id}
-                      className={`flex items-center gap-3 px-3 py-3 rounded-lg cursor-pointer transition-all duration-200 border ${
+                      className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg cursor-pointer transition-all duration-200 border ${
                         selectedCities.includes(city.id)
                           ? (isDarkMode ? 'bg-blue-900/30 border-blue-700' : 'bg-blue-50 border-blue-200')
                           : (isDarkMode ? 'hover:bg-gray-800 border-transparent' : 'hover:bg-gray-100 border-transparent')
                       }`}
+                      style={{ display: 'flex', width: '100%' }}
                     >
                       <input
                         type="checkbox"
                         checked={selectedCities.includes(city.id)}
                         onChange={() => toggleCity(city.id)}
-                        className="w-5 h-5 rounded border-gray-600 text-blue-600 focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                        className="w-5 h-5 rounded border-gray-600 text-blue-600 focus:ring-2 focus:ring-blue-500 cursor-pointer flex-shrink-0"
                       />
-                      <div className="flex-1">
-                        <p className={`font-medium ${
+                      <div className="flex-1 min-w-0">
+                        <p className={`font-semibold text-base mt-1 ${
                           selectedCities.includes(city.id)
                             ? (isDarkMode ? 'text-white' : 'text-gray-900')
                             : (isDarkMode ? 'text-gray-300' : 'text-gray-700')
                         }`}>
                           {city.name}
                         </p>
-                        <p className={`text-xs ${isDarkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                          ID: {city.id} • {city.code || 'N/A'}
+                        <p className={`text-xs mt-0.5 ${isDarkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                          ID: {city.id}
                         </p>
                       </div>
                       {selectedCities.includes(city.id) && (
-                        <Check className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                        <Check className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
                       )}
                     </label>
                   ))}
@@ -769,6 +906,13 @@ const OnboardingPage = () => {
           </form>
         )}
       </div>
+
+      {/* Modal de límite de ciudades */}
+      <LimitModal
+        isOpen={showLimitModal}
+        onClose={() => setShowLimitModal(false)}
+        isDarkMode={isDarkMode}
+      />
     </div>
   );
 };

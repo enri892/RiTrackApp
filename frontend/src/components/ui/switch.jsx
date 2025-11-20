@@ -9,19 +9,38 @@ function Switch({
   className,
   ...props
 }) {
+  const isChecked = props.checked;
+
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
       className={cn(
-        "peer data-[state=checked]:bg-primary data-[state=unchecked]:bg-input focus-visible:border-ring focus-visible:ring-ring/50 dark:data-[state=unchecked]:bg-input/80 inline-flex h-[1.15rem] w-8 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex shrink-0 items-center outline-none disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
+      style={{
+        width: '48px',
+        height: '28px',
+        borderRadius: '9999px',
+        backgroundColor: isChecked ? '#3b82f6' : '#333333',
+        cursor: props.disabled ? 'not-allowed' : 'pointer',
+        padding: '2px',
+        transition: 'all 0.2s ease'
+      }}
       {...props}>
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className={cn(
-          "bg-background dark:data-[state=unchecked]:bg-foreground dark:data-[state=checked]:bg-primary-foreground pointer-events-none block size-4 rounded-full ring-0 transition-transform data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0"
-        )} />
+        className="pointer-events-none block"
+        style={{
+          width: '24px',
+          height: '24px',
+          borderRadius: '9999px',
+          backgroundColor: '#ffffff',
+          boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
+          transform: isChecked ? 'translateX(20px)' : 'translateX(0px)',
+          transition: 'transform 0.2s ease'
+        }}
+      />
     </SwitchPrimitive.Root>
   );
 }

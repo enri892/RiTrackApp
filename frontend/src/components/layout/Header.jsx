@@ -93,7 +93,7 @@ const Header = () => {
           {/* Logo */}
           <div className="flex items-center cursor-pointer">
             <div className="relative w-40 h-12 transform transition-all duration-300 overflow-hidden group hover:scale-105">
-              <img src={logo} alt="Arendel Logo" className="w-full h-full object-contain" />
+              <img src={logo} alt="RiTrack Logo" className="w-full h-full object-contain" />
               <div className="absolute inset-0 bg-gradient-to-r from-blue-600/20 via-cyan-600/20 to-blue-600/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
             </div>
           </div>

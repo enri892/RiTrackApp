@@ -11,34 +11,36 @@ const Footer = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // ⚠️ MULTI-TENANT: URLs de redes sociales deben configurarse dinámicamente
+  // TODO: Obtener estas URLs desde la configuración del tenant
   const socialLinks = [
-    { 
-      icon: Facebook, 
-      name: 'Facebook', 
-      color: 'hover:text-blue-500', 
+    {
+      icon: Facebook,
+      name: 'Facebook',
+      color: 'hover:text-blue-500',
       bgColor: 'hover:bg-blue-500/20',
-      url: 'https://www.facebook.com/profile.php?id=61580432650028'
+      url: '#' // TODO: Configurar desde tenant
     },
-    { 
-      icon: Instagram, 
-      name: 'Instagram', 
-      color: 'hover:text-pink-500', 
+    {
+      icon: Instagram,
+      name: 'Instagram',
+      color: 'hover:text-pink-500',
       bgColor: 'hover:bg-pink-500/20',
-      url: 'https://www.instagram.com/arendel.es/'
+      url: '#' // TODO: Configurar desde tenant
     },
-    { 
-      icon: Linkedin, 
-      name: 'LinkedIn', 
-      color: 'hover:text-blue-600', 
+    {
+      icon: Linkedin,
+      name: 'LinkedIn',
+      color: 'hover:text-blue-600',
       bgColor: 'hover:bg-blue-600/20',
-      url: 'https://www.linkedin.com/in/arendel-arendel-487b1b383/'
+      url: '#' // TODO: Configurar desde tenant
     },
-    { 
-      icon: X, 
-      name: 'X (Twitter)', 
-      color: 'hover:text-gray-300', 
+    {
+      icon: X,
+      name: 'X (Twitter)',
+      color: 'hover:text-gray-300',
       bgColor: 'hover:bg-gray-300/20',
-      url: 'https://x.com/ArendelMadrid'
+      url: '#' // TODO: Configurar desde tenant
     }
   ];
 
@@ -63,13 +65,12 @@ const Footer = () => {
           <div className="lg:col-span-1">
             <div className="mb-6">
               <h3 className="text-3xl font-black bg-gradient-to-r from-white via-gray-400 to-gray-500 bg-clip-text text-transparent mb-4">
-                Arendel
+                RiTrack
               </h3>
               <div className="h-1 w-16 bg-gradient-to-r from-gray-500 to-gray-400 rounded-full mb-4"></div>
             </div>
             <p className="text-gray-400 leading-relaxed mb-6 text-sm">
-              Líder en servicios de logística y delivery, comprometidos con la excelencia 
-              y el crecimiento profesional de nuestro equipo.
+              Plataforma de gestión y monitoreo de riders en tiempo real para empresas de delivery.
             </p>
             
             {/* Back to Top Button */}
@@ -93,7 +94,7 @@ const Footer = () => {
                 </div>
                 <div>
                   <p className="text-xs text-gray-400 uppercase tracking-wider">Email</p>
-                  <p className="text-white font-medium">info@arendel.es</p>
+                  <p className="text-white font-medium">info@ritrack.es</p>
                 </div>
               </div>
               {/* Ubicación */}
@@ -167,7 +168,7 @@ const Footer = () => {
         <div className="mt-16 pt-8 border-t border-white/10">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2 text-gray-400 text-sm">
-              <span>&copy; 2025 Arendel. Todos los derechos reservados.</span>
+              <span>&copy; 2025 RiTrack. Todos los derechos reservados.</span>
             </div>
             <div className="flex items-center gap-2 text-gray-400 text-sm">
               <span>Hecho con</span>
