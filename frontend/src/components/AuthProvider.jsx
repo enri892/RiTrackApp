@@ -11,6 +11,7 @@ import {
 } from '../utils/auth';
 import { debugAuthState, autoFixTenantId } from '../utils/debugAuth';
 import { clearActiveCitiesCache } from '../services/tenantService';
+import { HARGOS_AUTH_ROUTES } from '../config/urls';
 
 /**
  * AuthProvider Component - Multi-Tenant
@@ -127,7 +128,7 @@ const AuthProvider = ({ children }) => {
         <h1 style={{ color: '#e74c3c', fontSize: '1.5rem' }}>Error de Autenticación</h1>
         <p style={{ color: '#666' }}>{error}</p>
         <button
-          onClick={() => window.location.href = 'http://localhost:3000/dashboard/applications'}
+          onClick={() => window.location.href = HARGOS_AUTH_ROUTES.DASHBOARD}
           style={{
             padding: '0.75rem 1.5rem',
             backgroundColor: '#3498db',

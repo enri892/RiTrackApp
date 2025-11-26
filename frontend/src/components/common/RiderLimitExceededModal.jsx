@@ -12,6 +12,7 @@ import React, { useState, useEffect } from 'react';
 import { getRiderLimitInfo } from '../../services/tenantService';
 import { isTenantAdmin } from '../../utils/auth';
 import './RiderLimitExceededModal.css';
+import { HARGOS_AUTH_ROUTES } from '../../config/urls';
 
 const RiderLimitExceededModal = ({ forceOpen = false, limitInfo: externalLimitInfo = null }) => {
   const [isOpen, setIsOpen] = useState(forceOpen);
@@ -95,10 +96,10 @@ const RiderLimitExceededModal = ({ forceOpen = false, limitInfo: externalLimitIn
 
     // Redirect to subscription page with tenant ID
     if (tenantId) {
-      window.location.href = `http://localhost:3000/subscription/${tenantId}`;
+      window.location.href = HARGOS_AUTH_ROUTES.SUBSCRIPTION(tenantId);
     } else {
       // Fallback if no tenant ID
-      window.location.href = 'http://localhost:3000/subscription/';
+      window.location.href = HARGOS_AUTH_ROUTES.SUBSCRIPTION();
     }
   };
 

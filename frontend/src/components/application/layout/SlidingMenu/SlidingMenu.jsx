@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from "react";
 import { gsap } from "gsap";
 import "./SlidingMenu.css";
+import { HARGOS_AUTH_ROUTES } from "../../../../config/urls";
 
 function SlidingMenu({ isOpen, onClose, onMenuAction, currentRiderCount, riderLimit }) {
   const menuRef = useRef(null);
@@ -213,7 +214,7 @@ function SlidingMenu({ isOpen, onClose, onMenuAction, currentRiderCount, riderLi
           <button
             className="sliding-menu-logout"
             onClick={() => {
-              window.location.href = 'http://localhost:3000/dashboard/applications';
+              window.location.href = HARGOS_AUTH_ROUTES.DASHBOARD;
             }}
           >
             <div className="sliding-menu-logout-icon">

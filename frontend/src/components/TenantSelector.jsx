@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getJWT, saveAuthData } from '../utils/auth';
 import { extractTenantsFromJWT } from '../utils/tenantUtils';
+import { HARGOS_AUTH_ROUTES } from '../config/urls';
 
 /**
  * TenantSelector Component
@@ -91,7 +92,7 @@ const TenantSelector = () => {
             Por favor, contacta con tu administrador.
           </p>
           <button
-            onClick={() => window.location.href = 'http://localhost:3000/dashboard/applications'}
+            onClick={() => window.location.href = HARGOS_AUTH_ROUTES.DASHBOARD}
             style={{
               padding: '0.75rem 1.5rem',
               backgroundColor: '#3b82f6',
@@ -221,7 +222,7 @@ const TenantSelector = () => {
           borderTop: '1px solid #404040',
         }}>
           <button
-            onClick={() => window.location.href = 'http://localhost:3000/dashboard/applications'}
+            onClick={() => window.location.href = HARGOS_AUTH_ROUTES.DASHBOARD}
             style={{
               width: '100%',
               padding: '0.75rem',

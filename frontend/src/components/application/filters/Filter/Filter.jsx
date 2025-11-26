@@ -22,6 +22,7 @@ import { getJWT, getTenantId } from "../../../../utils/auth";
 import { extractTenantsFromJWT } from "../../../../utils/tenantUtils";
 import { getActiveCityIds, getRiderLimitInfo } from "../../../../services/tenantService";
 import { getTenantActiveCities } from "../../../../utils/glovoCities";
+import { HARGOS_AUTH_ROUTES } from "../../../../config/urls";
 
 /**
  * Filter Component - Main rider filtering and management interface
@@ -318,7 +319,7 @@ function Filter() {
   const handleLogout = async () => {
     try {
 
-      const response = await fetch(`http://localhost:8080/api/v1/auth/logout`, {
+      const response = await fetch(`${API_URL}/auth/logout`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -577,9 +578,9 @@ function Filter() {
                 // Redirigir a página de suscripción con el tenant ID
                 const tenantId = getTenantId();
                 if (tenantId) {
-                  window.location.href = `http://localhost:3000/subscription/${tenantId}`;
+                  window.location.href = HARGOS_AUTH_ROUTES.SUBSCRIPTION(tenantId);
                 } else {
-                  window.location.href = 'http://localhost:3000/subscription/';
+                  window.location.href = HARGOS_AUTH_ROUTES.SUBSCRIPTION();
                 }
               }}
             />

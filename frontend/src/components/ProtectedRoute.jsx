@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { hasAuthData, getJWT, getTenantId, clearAuthData } from '../utils/auth';
+import { API_URL } from '../services/api';
+import { HARGOS_AUTH_ROUTES } from '../config/urls';
 
 /**
  * ProtectedRoute Component - RiTrack Multi-Tenant
@@ -29,7 +31,7 @@ const ProtectedRoute = ({ children }) => {
       const jwt = getJWT();
       if (!jwt) {
         clearAuthData();
-        window.location.href = 'http://localhost:3000/dashboard/applications';
+        window.location.href = HARGOS_AUTH_ROUTES.DASHBOARD;
         return;
       }
 
@@ -44,7 +46,7 @@ const ProtectedRoute = ({ children }) => {
 
 
       // 3. Verificar estado de onboarding con backend
-      const response = await fetch('http://localhost:8080/api/v1/tenant/onboarding/status', {
+      const response = await fetch(`${API_URL}/tenant/onboarding/status`, {
         headers: {
           'Authorization': `Bearer ${jwt}`,
           'X-Tenant-Id': tenantId.toString(),
@@ -55,7 +57,7 @@ const ProtectedRoute = ({ children }) => {
         if (response.status === 401 || response.status === 403) {
           // Token inválido, limpiar y redirigir a HargosWeb
           clearAuthData();
-          window.location.href = 'http://localhost:3000/dashboard/applications';
+          window.location.href = HARGOS_AUTH_ROUTES.DASHBOARD;
           return;
         }
         throw new Error('Error al verificar estado del tenant');

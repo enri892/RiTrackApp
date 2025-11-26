@@ -5,6 +5,8 @@ import { handleApiError } from '../utils/errorHandler';
 import { cacheActiveCities } from '../services/tenantService';
 import { Search, Check, MapPin, Globe, Loader2, ArrowRight, ArrowLeft, X, Home, Info } from 'lucide-react';
 import { useDarkMode } from '../context/DarkModeContext';
+import { API_URL } from '../services/api';
+import { HARGOS_AUTH_ROUTES } from '../config/urls';
 
 // Componente Tooltip para información
 const Tooltip = ({ text, isDarkMode }) => {
@@ -251,7 +253,7 @@ const OnboardingPage = () => {
 
     if (!jwt || !tenantId) {
       clearAuthData();
-      window.location.href = 'http://localhost:3000/dashboard/applications';
+      window.location.href = HARGOS_AUTH_ROUTES.DASHBOARD;
       return;
     }
 
@@ -285,7 +287,7 @@ const OnboardingPage = () => {
       formData.append('emailBase', emailBase);
       formData.append('nameBase', nameBase);
 
-      const response = await fetch('http://localhost:8080/api/v1/tenant/onboarding/validate-credentials', {
+      const response = await fetch(`${API_URL}/tenant/onboarding/validate-credentials`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${jwt}`,
@@ -343,7 +345,7 @@ const OnboardingPage = () => {
         formData.append('contractId', validationResult.suggestedContractId);
       }
 
-      const response = await fetch('http://localhost:8080/api/v1/tenant/onboarding/configure', {
+      const response = await fetch(`${API_URL}/tenant/onboarding/configure`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${jwt}`,
@@ -472,7 +474,7 @@ const OnboardingPage = () => {
     }`}>
       {/* Botón volver a mis aplicaciones */}
       <button
-        onClick={() => window.location.href = 'http://localhost:3000/dashboard/applications'}
+        onClick={() => window.location.href = HARGOS_AUTH_ROUTES.DASHBOARD}
         className={`absolute top-6 left-6 flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-300 ${
           isDarkMode
             ? 'text-gray-300 hover:text-white hover:bg-gray-800'
