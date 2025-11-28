@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getJWT, getTenantId, clearAuthData } from '../utils/auth';
+import { getJWT, getTenantId, clearAuthData, isTenantAdminForCurrentTenant, getRoleForCurrentTenant } from '../utils/auth';
 import { handleApiError } from '../utils/errorHandler';
 import { cacheActiveCities } from '../services/tenantService';
-import { Search, Check, MapPin, Globe, Loader2, ArrowRight, ArrowLeft, X, Home, Info } from 'lucide-react';
+import { Search, Check, MapPin, Globe, Loader2, ArrowRight, ArrowLeft, X, Home, Info, ShieldAlert, Mail } from 'lucide-react';
 import { useDarkMode } from '../context/DarkModeContext';
 import { API_URL } from '../services/api';
 import { HARGOS_AUTH_ROUTES } from '../config/urls';
@@ -47,6 +47,102 @@ const Tooltip = ({ text, isDarkMode }) => {
           }`} />
         </div>
       )}
+    </div>
+  );
+};
+
+// Componente para mostrar cuando el usuario no tiene permisos de admin
+const AccessDeniedView = ({ isDarkMode }) => {
+  return (
+    <div className={`min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 transition-colors duration-300 ${
+      isDarkMode
+        ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900'
+        : 'bg-gradient-to-br from-blue-50 via-white to-blue-50'
+    }`}>
+      {/* Botón volver a mis aplicaciones */}
+      <button
+        onClick={() => window.location.href = HARGOS_AUTH_ROUTES.DASHBOARD}
+        className={`absolute top-6 left-6 flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-300 ${
+          isDarkMode
+            ? 'text-gray-300 hover:text-white hover:bg-gray-800'
+            : 'text-gray-600 hover:text-gray-900 hover:bg-white shadow-sm'
+        }`}
+      >
+        <ArrowLeft className="w-5 h-5" />
+        Volver a mis aplicaciones
+      </button>
+
+      <div className={`w-full max-w-lg mx-auto rounded-2xl shadow-2xl p-8 text-center transition-colors duration-300 ${
+        isDarkMode ? 'bg-gray-800' : 'bg-white'
+      }`}>
+        {/* Icono de acceso denegado */}
+        <div className={`inline-flex items-center justify-center w-20 h-20 rounded-full mb-6 ${
+          isDarkMode ? 'bg-orange-500/20' : 'bg-orange-100'
+        }`}>
+          <ShieldAlert className={`w-10 h-10 ${isDarkMode ? 'text-orange-400' : 'text-orange-600'}`} />
+        </div>
+
+        {/* Título */}
+        <h1 className={`text-2xl sm:text-3xl font-bold mb-4 ${
+          isDarkMode ? 'text-white' : 'text-gray-900'
+        }`}>
+          Configuración pendiente
+        </h1>
+
+        {/* Mensaje principal */}
+        <p className={`text-base mb-6 leading-relaxed ${
+          isDarkMode ? 'text-gray-300' : 'text-gray-600'
+        }`}>
+          Tu organización aún no ha sido configurada en RiTrack.
+          <br />
+          <span className="font-semibold">Solo el administrador del tenant</span> puede completar la configuración inicial.
+        </p>
+
+        {/* Caja informativa */}
+        <div className={`p-4 rounded-lg mb-6 text-left ${
+          isDarkMode
+            ? 'bg-blue-900/30 border border-blue-700/50'
+            : 'bg-blue-50 border border-blue-200'
+        }`}>
+          <p className={`text-sm ${isDarkMode ? 'text-blue-300' : 'text-blue-700'}`}>
+            <strong>¿Qué puedes hacer?</strong>
+          </p>
+          <ul className={`text-sm mt-2 space-y-1 ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+            <li>• Contacta al administrador de tu organización</li>
+            <li>• Pídele que complete la configuración de RiTrack</li>
+            <li>• Una vez configurado, podrás acceder normalmente</li>
+          </ul>
+        </div>
+
+        {/* Contacto de soporte */}
+        <div className={`p-4 rounded-lg text-sm ${
+          isDarkMode
+            ? 'bg-gray-700/50 border border-gray-600'
+            : 'bg-gray-50 border border-gray-200'
+        }`}>
+          <p className={`flex items-center justify-center gap-2 ${
+            isDarkMode ? 'text-gray-400' : 'text-gray-500'
+          }`}>
+            <Mail className="w-4 h-4" />
+            ¿Necesitas ayuda? Contacta con soporte:
+          </p>
+          <a
+            href="mailto:hargos@hargos.es"
+            className="text-blue-600 hover:text-blue-700 font-semibold underline mt-1 inline-block"
+          >
+            hargos@hargos.es
+          </a>
+        </div>
+
+        {/* Botón para volver */}
+        <button
+          onClick={() => window.location.href = HARGOS_AUTH_ROUTES.DASHBOARD}
+          className="w-full mt-6 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold text-lg transition-all duration-200 flex items-center justify-center gap-2"
+        >
+          <ArrowLeft className="w-5 h-5" />
+          Volver a mis aplicaciones
+        </button>
+      </div>
     </div>
   );
 };
@@ -148,6 +244,10 @@ const LimitModal = ({ isOpen, onClose, isDarkMode }) => {
 const OnboardingPage = () => {
   const navigate = useNavigate();
   const { isDarkMode } = useDarkMode();
+
+  // Estado para verificar si el usuario tiene permisos de admin
+  const [hasAdminAccess, setHasAdminAccess] = useState(null); // null = verificando, true/false = resultado
+
   const [step, setStep] = useState(() => {
     const saved = localStorage.getItem('ritrack_onboarding_step');
     return saved ? parseInt(saved) : 1;
@@ -257,6 +357,24 @@ const OnboardingPage = () => {
       return;
     }
 
+    // Verificar si el usuario es TENANT_ADMIN para el tenant actual
+    const isAdmin = isTenantAdminForCurrentTenant();
+    const userRole = getRoleForCurrentTenant();
+
+    console.log('[OnboardingPage] Verificando permisos:', {
+      tenantId,
+      userRole,
+      isAdmin
+    });
+
+    // Solo TENANT_ADMIN puede acceder al onboarding
+    if (!isAdmin) {
+      console.warn('[OnboardingPage] Usuario sin permisos de admin. Rol actual:', userRole);
+      setHasAdminAccess(false);
+      return;
+    }
+
+    setHasAdminAccess(true);
   };
 
   const handleFileChange = (e) => {
@@ -465,6 +583,27 @@ const OnboardingPage = () => {
       .map(cityId => validationResult.cities.find(city => city.id === cityId))
       .filter(Boolean);
   }, [selectedCities, validationResult]);
+
+  // Mostrar loading mientras se verifica el acceso
+  if (hasAdminAccess === null) {
+    return (
+      <div className={`min-h-screen flex items-center justify-center ${
+        isDarkMode
+          ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900'
+          : 'bg-gradient-to-br from-blue-50 via-white to-blue-50'
+      }`}>
+        <div className="text-center">
+          <Loader2 className={`w-12 h-12 animate-spin mx-auto mb-4 ${isDarkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+          <p className={isDarkMode ? 'text-gray-400' : 'text-gray-600'}>Verificando permisos...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Mostrar vista de acceso denegado si el usuario no es TENANT_ADMIN
+  if (hasAdminAccess === false) {
+    return <AccessDeniedView isDarkMode={isDarkMode} />;
+  }
 
   return (
     <div className={`min-h-screen flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 transition-colors duration-300 relative ${

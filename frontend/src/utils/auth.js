@@ -156,6 +156,47 @@ export const isUser = () => {
 };
 
 /**
+ * Obtiene el rol del usuario para el tenant actualmente seleccionado
+ * @returns {string|null} El rol del usuario en el tenant actual o null
+ */
+export const getRoleForCurrentTenant = () => {
+  const decoded = getDecodedToken();
+  const currentTenantId = getTenantId();
+
+  if (!decoded || !currentTenantId) {
+    return null;
+  }
+
+  // Buscar el tenant actual en el array de tenants del JWT
+  if (decoded.tenants && Array.isArray(decoded.tenants)) {
+    const currentTenant = decoded.tenants.find(
+      t => t.tenantId === currentTenantId || t.tenantId === String(currentTenantId)
+    );
+    return currentTenant?.role || null;
+  }
+
+  return null;
+};
+
+/**
+ * Verifica si el usuario es TENANT_ADMIN en el tenant actualmente seleccionado
+ * @returns {boolean}
+ */
+export const isTenantAdminForCurrentTenant = () => {
+  const role = getRoleForCurrentTenant();
+  return role === 'TENANT_ADMIN';
+};
+
+/**
+ * Verifica si el usuario es USER (no admin) en el tenant actualmente seleccionado
+ * @returns {boolean}
+ */
+export const isUserForCurrentTenant = () => {
+  const role = getRoleForCurrentTenant();
+  return role === 'USER';
+};
+
+/**
  * Obtiene información completa del usuario actual
  * @returns {Object|null} Información del usuario o null si no está autenticado
  */

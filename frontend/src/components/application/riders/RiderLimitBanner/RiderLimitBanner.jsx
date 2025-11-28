@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import './RiderLimitBanner.css';
+import { isTenantAdmin } from '../../../../utils/auth';
 
 /**
  * RiderLimitBanner - Banner informativo sobre el límite de riders
@@ -13,6 +14,7 @@ import './RiderLimitBanner.css';
  */
 function RiderLimitBanner({ currentCount, limit, warning, onUpgrade }) {
   const [isDismissed, setIsDismissed] = useState(false);
+  const isAdmin = isTenantAdmin();
 
   // Crear un ID único para este estado del banner
   const bannerId = useMemo(() =>
@@ -177,17 +179,30 @@ function RiderLimitBanner({ currentCount, limit, warning, onUpgrade }) {
         </div>
 
         {/* Botón de actualizar (solo si está cerca del límite, en período de gracia o bloqueado) */}
-        {(status === 'blocked' || status === 'grace-period' || status === 'critical' || status === 'warning') && onUpgrade && (
-          <button
-            onClick={onUpgrade}
-            className="upgrade-button"
-            style={{
-              backgroundColor: statusColor,
-              borderColor: statusColor
-            }}
-          >
-            {status === 'blocked' || status === 'grace-period' ? 'Actualizar Plan Ahora' : 'Ampliar Límite'}
-          </button>
+        {(status === 'blocked' || status === 'grace-period' || status === 'critical' || status === 'warning') && (
+          isAdmin && onUpgrade ? (
+            <button
+              onClick={onUpgrade}
+              className="upgrade-button"
+              style={{
+                backgroundColor: statusColor,
+                borderColor: statusColor
+              }}
+            >
+              {status === 'blocked' || status === 'grace-period' ? 'Actualizar Plan Ahora' : 'Ampliar Límite'}
+            </button>
+          ) : (
+            <span
+              style={{
+                color: statusColor,
+                fontSize: '0.85rem',
+                fontStyle: 'italic',
+                opacity: 0.9
+              }}
+            >
+              Consulte con su supervisor
+            </span>
+          )
         )}
       </div>
 
