@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Menu, X, ArrowRight, Home, Gift, FileText, Mail, Map } from 'lucide-react';
-import logo from '../../assets/logo.png';
+const logo = '/logo.svg';
 import './Header.css'; 
 
 const Header = () => {
