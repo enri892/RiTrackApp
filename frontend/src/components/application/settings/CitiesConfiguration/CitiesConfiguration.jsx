@@ -23,6 +23,7 @@ const CitiesConfiguration = ({ onClose }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [initialCities, setInitialCities] = useState([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
+  const [showLimitModal, setShowLimitModal] = useState(false);
 
   // Verificar si el usuario es TENANT_ADMIN
   const isAdmin = isTenantAdmin();
@@ -68,7 +69,7 @@ const CitiesConfiguration = ({ onClose }) => {
       }
 
       if (prev.length >= 10) {
-        alert('⚠️ Límite alcanzado: Solo puedes seleccionar hasta 10 ciudades.\n\nSi necesitas monitorear más ciudades, por favor contacta con soporte: soporte@hargos.es');
+        setShowLimitModal(true);
         return prev;
       }
 
@@ -380,7 +381,7 @@ const CitiesConfiguration = ({ onClose }) => {
                 <line x1="12" y1="9" x2="12" y2="13"/>
                 <line x1="12" y1="17" x2="12.01" y2="17"/>
               </svg>
-              <span>Has alcanzado el límite de 10 ciudades. Si necesitas monitorear más ciudades, contacta con soporte: <a href="mailto:soporte@hargos.es" style={{ fontWeight: '600', textDecoration: 'underline' }}>soporte@hargos.es</a></span>
+              <span>Has alcanzado el límite de 10 ciudades. Si necesitas monitorear más ciudades, contacta con soporte: <a href="mailto:hargos@hargos.es" style={{ fontWeight: '600', textDecoration: 'underline' }}>hargos@hargos.es</a></span>
             </div>
           )}
 
@@ -563,6 +564,75 @@ const CitiesConfiguration = ({ onClose }) => {
           </div>
         </div>
       </div>
+
+      {/* Modal de límite de ciudades alcanzado */}
+      {showLimitModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0, 0, 0, 0.8)' }}>
+          <div
+            className="relative w-full max-w-md rounded-2xl shadow-2xl overflow-hidden"
+            style={{ background: '#1a1a1a', border: '1px solid #333333' }}
+          >
+            {/* Header con icono */}
+            <div className="p-6 text-center" style={{ background: '#422006', borderBottom: '1px solid #78350f' }}>
+              <div
+                className="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center"
+                style={{ background: '#ea580c' }}
+              >
+                <AlertCircle className="w-8 h-8" style={{ color: '#ffffff' }} />
+              </div>
+              <h3 className="text-xl font-bold" style={{ color: '#ffffff' }}>
+                Límite de Ciudades Alcanzado
+              </h3>
+            </div>
+
+            {/* Contenido */}
+            <div className="p-6">
+              <p className="text-sm mb-4" style={{ color: '#cccccc' }}>
+                Has alcanzado el límite máximo de <strong style={{ color: '#fbbf24' }}>10 ciudades</strong> que puedes monitorear con tu plan actual.
+              </p>
+
+              <p className="text-sm mb-6" style={{ color: '#888888' }}>
+                Si necesitas monitorear más ciudades, por favor contacta con nuestro equipo de soporte para ampliar tu plan.
+              </p>
+
+              {/* Info de contacto */}
+              <div
+                className="p-4 rounded-xl mb-6"
+                style={{ background: '#0f0f0f', border: '1px solid #333333' }}
+              >
+                <p className="text-xs font-semibold uppercase tracking-wide mb-3" style={{ color: '#888888' }}>
+                  Contacto de Soporte
+                </p>
+                <a
+                  href="mailto:hargos@hargos.es"
+                  className="flex items-center gap-3 p-3 rounded-lg transition-colors"
+                  style={{ background: '#262626', color: '#3b82f6', textDecoration: 'none' }}
+                  onMouseEnter={(e) => e.currentTarget.style.background = '#333333'}
+                  onMouseLeave={(e) => e.currentTarget.style.background = '#262626'}
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                  </svg>
+                  <span className="font-medium">hargos@hargos.es</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="p-4" style={{ background: '#0f0f0f', borderTop: '1px solid #333333' }}>
+              <button
+                onClick={() => setShowLimitModal(false)}
+                className="w-full py-3 rounded-xl font-semibold transition-colors"
+                style={{ background: '#3b82f6', color: '#ffffff', border: 'none', cursor: 'pointer' }}
+                onMouseEnter={(e) => e.currentTarget.style.background = '#2563eb'}
+                onMouseLeave={(e) => e.currentTarget.style.background = '#3b82f6'}
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

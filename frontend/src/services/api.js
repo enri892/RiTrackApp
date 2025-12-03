@@ -1,9 +1,17 @@
 /**
  * Centralized API Client for RiTrack
  * Handles authentication, tenant context, and HTTP requests
+ * Includes automatic token refresh on 401/403 errors
  */
 
-import { getJWT, getTenantId, clearAuthData } from '../utils/auth';
+import {
+  getJWT,
+  getTenantId,
+  clearAuthData,
+  refreshAccessToken,
+  isTokenExpired,
+  redirectToHargosWeb
+} from '../utils/auth';
 
 // API Configuration
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
@@ -67,12 +75,13 @@ const buildQueryString = (params) => {
 };
 
 /**
- * Core fetch wrapper with authentication
+ * Core fetch wrapper with authentication and auto-refresh
  * @param {string} endpoint - API endpoint (e.g., '/api/v1/riders/search')
  * @param {Object} options - Fetch options
+ * @param {boolean} isRetry - Whether this is a retry after token refresh
  * @returns {Promise<Object>} Response data
  */
-const apiFetch = async (endpoint, options = {}) => {
+const apiFetch = async (endpoint, options = {}, isRetry = false) => {
   try {
     const authHeaders = getAuthHeaders();
 
@@ -91,22 +100,54 @@ const apiFetch = async (endpoint, options = {}) => {
     const response = await fetch(url, config);
 
     // Handle 401 - Unauthorized (token expired or invalid)
-    if (response.status === 401) {
-      clearAuthData();
-      throw new ApiError(
-        'Session expired. Please login again.',
-        401,
-        response
-      );
+    if (response.status === 401 && !isRetry) {
+      console.log('[API] Token expirado (401), intentando refresh...');
+
+      const newToken = await refreshAccessToken();
+
+      if (newToken) {
+        console.log('[API] Token refrescado, reintentando petición...');
+        return apiFetch(endpoint, options, true);
+      }
+
+      // Si el refresh falló, redirigir a HargosWeb
+      console.log('[API] Refresh falló, redirigiendo a login...');
+      redirectToHargosWeb();
+      throw new ApiError('Session expired. Please login again.', 401, response);
     }
 
-    // Handle 403 - Forbidden (no access to resource)
-    if (response.status === 403) {
+    // Handle 403 - Forbidden (could be expired token in some cases)
+    if (response.status === 403 && !isRetry) {
+      // Verificar si el token está expirado - si es así, intentar refresh
+      if (isTokenExpired()) {
+        console.log('[API] Token expirado (403), intentando refresh...');
+
+        const newToken = await refreshAccessToken();
+
+        if (newToken) {
+          console.log('[API] Token refrescado, reintentando petición...');
+          return apiFetch(endpoint, options, true);
+        }
+
+        // Si el refresh falló, redirigir a HargosWeb
+        console.log('[API] Refresh falló, redirigiendo a login...');
+        redirectToHargosWeb();
+        throw new ApiError('Session expired. Please login again.', 403, response);
+      }
+
+      // Si el token no está expirado, es un error de permisos real
       throw new ApiError(
         'Access denied. You do not have permission to access this resource.',
         403,
         response
       );
+    }
+
+    // Handle 401/403 on retry - token refresh didn't help
+    if ((response.status === 401 || response.status === 403) && isRetry) {
+      console.log('[API] Error persistente después del refresh, redirigiendo a login...');
+      redirectToHargosWeb();
+      throw new ApiError('Session expired. Please login again.', response.status, response);
     }
 
     // Handle other error status codes

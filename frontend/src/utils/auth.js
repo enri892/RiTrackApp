@@ -2,6 +2,7 @@
  * Utilidades de autenticación para RiTrack
  *
  * Maneja la recepción y validación de tokens JWT desde HargosWeb
+ * Incluye auto-refresh de tokens cuando expiran
  */
 
 import { jwtDecode } from 'jwt-decode';
@@ -9,13 +10,27 @@ import { clearActiveCitiesCache } from '../services/tenantService';
 
 const TOKEN_KEY = 'ritrack_jwt';
 const TENANT_ID_KEY = 'ritrack_tenant_id';
+const REFRESH_TOKEN_KEY = 'ritrack_refresh_token';
+
+// URL del servicio de autenticación (HargosAuth)
+const AUTH_API_URL = import.meta.env.VITE_AUTH_API_URL || 'http://localhost:8081/api';
+
+// Control de refresh concurrentes
+let isRefreshing = false;
+let refreshPromise = null;
 
 /**
- * Guarda el JWT y tenant ID en localStorage
+ * Guarda el JWT, tenant ID y opcionalmente refresh token en localStorage
  */
-export const saveAuthData = (jwt, tenantId) => {
+export const saveAuthData = (jwt, tenantId, refreshToken = null) => {
   localStorage.setItem(TOKEN_KEY, jwt);
   localStorage.setItem(TENANT_ID_KEY, tenantId.toString());
+
+  // Guardar refresh token si se proporciona
+  if (refreshToken) {
+    localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    console.log('[AUTH] Refresh token guardado');
+  }
 };
 
 /**
@@ -40,6 +55,7 @@ export const getTenantId = () => {
 export const clearAuthData = () => {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(TENANT_ID_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
 
   // 🔥 CRÍTICO: Limpiar cache de ciudades al hacer logout
   // Evita que un tenant vea las ciudades de otro tenant
@@ -60,16 +76,18 @@ export const hasAuthData = () => {
 };
 
 /**
- * Extrae parámetros de URL (token y tenantId)
+ * Extrae parámetros de URL (token, tenantId y refreshToken)
  */
 export const extractAuthParamsFromURL = () => {
   const params = new URLSearchParams(window.location.search);
   const token = params.get('token');
   const tenantId = params.get('tenantId');
+  const refreshToken = params.get('refreshToken');
 
   return {
     token,
     tenantId: tenantId ? parseInt(tenantId, 10) : null,
+    refreshToken,
   };
 };
 
@@ -236,6 +254,161 @@ export const isTokenExpired = () => {
 
   const currentTime = Date.now() / 1000;
   return decoded.exp < currentTime;
+};
+
+/**
+ * Verifica si el token necesita ser refrescado
+ * (expira en menos de 10 minutos o ya expiró)
+ * @returns {boolean}
+ */
+export const shouldRefreshToken = () => {
+  const decoded = getDecodedToken();
+  if (!decoded || !decoded.exp) return false;
+
+  const currentTime = Date.now() / 1000;
+  const timeUntilExpiration = decoded.exp - currentTime;
+
+  // Refrescar si expira en menos de 10 minutos (600 segundos) o ya expiró
+  return timeUntilExpiration < 600;
+};
+
+/**
+ * Obtiene el refresh token del localStorage de RITRACK
+ * @returns {string|null}
+ */
+const getRefreshToken = () => {
+  return localStorage.getItem(REFRESH_TOKEN_KEY);
+};
+
+/**
+ * Refresca el access token usando el refresh token de HargosAuth
+ * @returns {Promise<string|null>} Nuevo access token o null si falla
+ */
+export const refreshAccessToken = async () => {
+  // Si ya hay un refresh en progreso, esperar a que termine
+  if (isRefreshing && refreshPromise) {
+    return refreshPromise;
+  }
+
+  const refreshToken = getRefreshToken();
+
+  if (!refreshToken) {
+    console.log('[AUTH] No hay refresh token disponible');
+    return null;
+  }
+
+  isRefreshing = true;
+
+  refreshPromise = (async () => {
+    try {
+      console.log('[AUTH] Intentando refrescar token...');
+
+      const response = await fetch(`${AUTH_API_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ refreshToken }),
+      });
+
+      if (!response.ok) {
+        console.error('[AUTH] Error al refrescar token:', response.status);
+        return null;
+      }
+
+      const data = await response.json();
+
+      if (data.accessToken) {
+        // Guardar el nuevo token en RITRACK
+        localStorage.setItem(TOKEN_KEY, data.accessToken);
+
+        console.log('[AUTH] Token refrescado exitosamente');
+        return data.accessToken;
+      }
+
+      return null;
+    } catch (error) {
+      console.error('[AUTH] Error en refresh token:', error);
+      return null;
+    } finally {
+      isRefreshing = false;
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+};
+
+/**
+ * Asegura que el token es válido antes de hacer una petición
+ * Si está expirado o próximo a expirar, intenta refrescarlo
+ * @returns {Promise<string|null>} Token válido o null si no se pudo obtener
+ */
+export const ensureValidToken = async () => {
+  if (shouldRefreshToken()) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      return newToken;
+    }
+    // Si el refresh falló, devolver el token actual (puede que aún funcione)
+  }
+  return getJWT();
+};
+
+/**
+ * Inicializa el listener de visibilidad para refrescar token al volver a la pestaña
+ */
+export const initVisibilityRefresh = () => {
+  const handleVisibilityChange = async () => {
+    if (document.visibilityState === 'visible' && hasAuthData()) {
+      if (shouldRefreshToken()) {
+        console.log('[AUTH] Pestaña visible, verificando token...');
+        const newToken = await refreshAccessToken();
+        if (!newToken && isTokenExpired()) {
+          console.log('[AUTH] No se pudo refrescar token, redirigiendo a HargosWeb...');
+          // Redirigir a HargosWeb para re-autenticación
+          redirectToHargosWeb();
+        }
+      }
+    }
+  };
+
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+
+  // Retornar función de cleanup
+  return () => {
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+  };
+};
+
+/**
+ * Inicia el intervalo de refresh proactivo
+ * @returns {Function} Función para limpiar el intervalo
+ */
+export const initProactiveRefresh = () => {
+  // Verificar cada 4 minutos
+  const interval = setInterval(async () => {
+    if (hasAuthData() && shouldRefreshToken()) {
+      console.log('[AUTH] Refresh proactivo...');
+      await refreshAccessToken();
+    }
+  }, 240000); // 4 minutos
+
+  // Verificar inmediatamente
+  if (hasAuthData() && shouldRefreshToken()) {
+    refreshAccessToken();
+  }
+
+  return () => clearInterval(interval);
+};
+
+/**
+ * Redirige a HargosWeb para re-autenticación
+ */
+export const redirectToHargosWeb = () => {
+  const hargosWebUrl = import.meta.env.VITE_HARGOSWEB_URL || 'http://localhost:5173';
+  clearAuthData();
+  window.location.href = `${hargosWebUrl}/login?redirect=ritrack`;
 };
 
 /**

@@ -9,6 +9,7 @@ import OnboardingPage from "./pages/OnboardingPage";
 import { DarkModeProvider } from "./context/DarkModeContext";
 import RiderLimitExceededModal from "./components/common/RiderLimitExceededModal";
 import { getRiderLimitInfo } from "./services/tenantService";
+import { initVisibilityRefresh, initProactiveRefresh, hasAuthData } from "./utils/auth";
 
 /**
  * RiTrack App - Multi-Tenant SAAS Application
@@ -100,6 +101,27 @@ function App() {
 
     return () => {
       window.removeEventListener('ritrack:tenant-changed', handleTenantChange);
+    };
+  }, []);
+
+  // 🔥 AUTO-REFRESH: Inicializar refresh proactivo y listener de visibilidad
+  useEffect(() => {
+    // Solo inicializar si hay datos de autenticación
+    if (!hasAuthData()) {
+      return;
+    }
+
+    console.log('[App] Inicializando auto-refresh de tokens...');
+
+    // Inicializar refresh proactivo (cada 4 minutos)
+    const cleanupProactive = initProactiveRefresh();
+
+    // Inicializar listener de visibilidad (refresh al volver a la pestaña)
+    const cleanupVisibility = initVisibilityRefresh();
+
+    return () => {
+      cleanupProactive();
+      cleanupVisibility();
     };
   }, []);
 

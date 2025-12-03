@@ -36,15 +36,15 @@ const AuthProvider = ({ children }) => {
   const initializeAuth = async () => {
     try {
       // 1. Verificar si vienen parámetros en la URL (desde HargosWeb)
-      const { token, tenantId } = extractAuthParamsFromURL();
+      const { token, tenantId, refreshToken } = extractAuthParamsFromURL();
 
       if (token) {
         // 🔥 CRÍTICO: Limpiar cache de ciudades ANTES de guardar nuevo token
         // Esto previene que un tenant vea las ciudades del tenant anterior
         clearActiveCitiesCache();
 
-        // Guardar token y tenantId
-        saveAuthData(token, tenantId || 0);
+        // Guardar token, tenantId y refreshToken (para auto-refresh)
+        saveAuthData(token, tenantId || 0, refreshToken);
         cleanURLParams();
         debugAuthState();
 
