@@ -171,49 +171,6 @@ const CitiesConfiguration = ({ onClose }) => {
         <p className="text-xs sm:text-sm" style={{ color: '#888888' }}>
           Selecciona las ciudades que deseas monitorear (máximo 10 ciudades)
         </p>
-
-        {/* Banner de rol del usuario */}
-        <div
-          className="mt-3 p-3 rounded-lg text-xs sm:text-sm flex items-start gap-2"
-          style={{
-            background: isAdmin ? '#1e3a8a' : '#422006',
-            border: isAdmin ? '1px solid #3b82f6' : '1px solid #78350f',
-            color: isAdmin ? '#60a5fa' : '#fbbf24'
-          }}
-        >
-          <Shield className="w-4 h-4 flex-shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <span className="font-medium">
-              {isAdmin ? (
-                <>Administrador - Puedes modificar las ciudades activas</>
-              ) : (
-                <>Usuario - Solo puedes ver la configuración (sin permisos de edición)</>
-              )}
-            </span>
-            {currentUser && (
-              <p className="text-xs opacity-80 mt-1">
-                Usuario: {currentUser.email}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Mensaje de advertencia para consultar con supervisor (solo para admins) */}
-        {isAdmin && (
-          <div
-            className="mt-3 p-3 rounded-lg text-xs sm:text-sm flex items-start gap-2"
-            style={{
-              background: '#422006',
-              border: '1px solid #78350f',
-              color: '#fbbf24'
-            }}
-          >
-            <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-            <span className="font-medium">
-              Por favor, consultar con un supervisor antes de realizar cambios en las ciudades activas
-            </span>
-          </div>
-        )}
       </div>
 
       {/* Ciudades Seleccionadas - Badges Horizontales con botón X */}

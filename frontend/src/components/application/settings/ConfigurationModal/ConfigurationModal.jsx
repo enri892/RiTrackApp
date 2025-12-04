@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { X, MapPin, Settings, Palette, Shield, Users } from 'lucide-react';
+import { X, MapPin, Settings, Palette, Shield, Users, Mail } from 'lucide-react';
 import CitiesConfiguration from '../CitiesConfiguration/CitiesConfiguration';
 import ColorsCustomization from '../ColorsCustomization/ColorsCustomization';
 import ServicesConfiguration from '../ServicesConfiguration/ServicesConfiguration';
 import UserCityManagement from '../UserCityManagement/UserCityManagement';
-import { hasRole } from '../../../../utils/auth';
+import RiderEmailConfiguration from '../RiderEmailConfiguration/RiderEmailConfiguration';
+import { hasRole, getCurrentUser } from '../../../../utils/auth';
 
 /**
  * ConfigurationModal - Modal de configuración con menú lateral (desktop) / tabs (móvil)
@@ -12,19 +13,23 @@ import { hasRole } from '../../../../utils/auth';
  * Responsive: En móvil el menú lateral se convierte en tabs horizontales
  */
 const ConfigurationModal = ({ isOpen, onClose }) => {
-  const [activeSection, setActiveSection] = useState('cities');
+  const [activeSection, setActiveSection] = useState('colors');
 
   if (!isOpen) return null;
 
   // Verificar si es TENANT_ADMIN
   const isTenantAdmin = hasRole('TENANT_ADMIN');
+  const currentUser = getCurrentUser();
 
-  // Menu items - Asignar Ciudades solo visible para TENANT_ADMIN
+  // Menu items - Asignar Ciudades y Config Riders solo visible para TENANT_ADMIN
   const menuItems = [
+    { id: 'colors', label: 'Personalización de Colores', icon: Palette },
     { id: 'cities', label: 'Configurar Ciudades', icon: MapPin },
     { id: 'services', label: 'Servicios', icon: Shield },
-    { id: 'colors', label: 'Personalización de Colores', icon: Palette },
-    ...(isTenantAdmin ? [{ id: 'user-cities', label: 'Asignar Ciudades a Usuarios', icon: Users }] : [])
+    ...(isTenantAdmin ? [
+      { id: 'user-cities', label: 'Asignar Ciudades a Usuarios', icon: Users },
+      { id: 'rider-config', label: 'Configuración de Riders', icon: Mail }
+    ] : [])
   ];
 
   return (
@@ -61,12 +66,17 @@ const ConfigurationModal = ({ isOpen, onClose }) => {
             >
               <Settings className="w-5 h-5 sm:w-6 sm:h-6" style={{ color: '#ffffff' }} />
             </div>
-            <h2
-              className="text-lg sm:text-2xl font-bold transition-colors duration-300"
-              style={{ color: '#ffffff' }}
-            >
-              Configuración
-            </h2>
+            <div>
+              <h2
+                className="text-lg sm:text-2xl font-bold transition-colors duration-300"
+                style={{ color: '#ffffff' }}
+              >
+                Configuración
+              </h2>
+              <p style={{ fontSize: '12px', color: '#888', margin: 0 }}>
+                {isTenantAdmin ? 'Administrador' : 'Usuario'}: {currentUser?.email || 'N/A'}
+              </p>
+            </div>
           </div>
 
           <button
@@ -182,6 +192,7 @@ const ConfigurationModal = ({ isOpen, onClose }) => {
             {activeSection === 'services' && <ServicesConfiguration onClose={onClose} />}
             {activeSection === 'colors' && <ColorsCustomization />}
             {activeSection === 'user-cities' && isTenantAdmin && <UserCityManagement />}
+            {activeSection === 'rider-config' && isTenantAdmin && <RiderEmailConfiguration />}
           </div>
         </div>
       </div>

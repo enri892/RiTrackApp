@@ -251,32 +251,7 @@ const ServicesConfiguration = ({ onClose }) => {
           Configura el auto-bloqueo por saldo alto de forma independiente para cada ciudad
         </p>
 
-        {/* Banner de permisos */}
-        <div
-          className="mt-3 p-3 rounded-lg text-xs sm:text-sm flex items-start gap-2"
-          style={{
-            background: isAdmin ? '#1e3a8a' : '#422006',
-            border: isAdmin ? '1px solid #3b82f6' : '1px solid #78350f',
-            color: isAdmin ? '#60a5fa' : '#fbbf24'
-          }}
-        >
-          <Shield className="w-4 h-4 flex-shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <span className="font-medium">
-              {isAdmin ? (
-                <>Administrador - Puedes modificar la configuración por ciudad</>
-              ) : (
-                <>Usuario - Solo puedes ver la configuración (sin permisos de edición)</>
-              )}
-            </span>
-            {currentUser && (
-              <p className="text-xs opacity-80 mt-1">
-                Usuario: {currentUser.email}
-              </p>
-            )}
-          </div>
         </div>
-      </div>
 
       {/* Content Area */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
