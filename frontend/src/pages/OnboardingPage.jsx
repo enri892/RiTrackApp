@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { getJWT, getTenantId, clearAuthData, isTenantAdminForCurrentTenant, getRoleForCurrentTenant } from '../utils/auth';
 import { handleApiError } from '../utils/errorHandler';
 import { cacheActiveCities } from '../services/tenantService';
-import { Search, Check, MapPin, Globe, Loader2, ArrowRight, ArrowLeft, X, Home, Info, ShieldAlert, Mail } from 'lucide-react';
+import { Search, Check, MapPin, Globe, Loader2, ArrowRight, ArrowLeft, X, Home, Info, ShieldAlert, Mail, FileText } from 'lucide-react';
 import { useDarkMode } from '../context/DarkModeContext';
 import { API_URL } from '../services/api';
 import { HARGOS_AUTH_ROUTES } from '../config/urls';
@@ -224,6 +224,133 @@ const LimitModal = ({ isOpen, onClose, isDarkMode }) => {
   );
 };
 
+// Componente Modal para selección de contratos
+const ContractSelectorModal = ({ isOpen, onClose, contracts, onSelect, isDarkMode, loading }) => {
+  const [selectedId, setSelectedId] = useState(null);
+
+  if (!isOpen) return null;
+
+  const handleConfirm = () => {
+    if (selectedId) {
+      onSelect(selectedId);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        onClick={onClose}
+      />
+
+      {/* Modal */}
+      <div className={`relative w-full max-w-lg mx-4 rounded-2xl shadow-2xl transition-colors duration-300 ${
+        isDarkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-200'
+      }`}>
+        {/* Header */}
+        <div className={`flex items-center gap-3 p-6 border-b ${
+          isDarkMode ? 'border-gray-700' : 'border-gray-200'
+        }`}>
+          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-blue-500/20">
+            <FileText className="w-6 h-6 text-blue-500" />
+          </div>
+          <div className="flex-1">
+            <h3 className={`text-lg font-bold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+              Selecciona un contrato
+            </h3>
+            <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+              Tu cuenta tiene {contracts?.length || 0} contratos disponibles
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            disabled={loading}
+            className={`p-2 rounded-lg transition-colors ${
+              isDarkMode ? 'hover:bg-gray-700 text-gray-400' : 'hover:bg-gray-100 text-gray-600'
+            } ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Content - Lista de contratos */}
+        <div className="p-6 max-h-80 overflow-y-auto">
+          <div className="space-y-3">
+            {contracts?.map((contract) => (
+              <label
+                key={contract.id}
+                className={`flex items-center gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
+                  selectedId === contract.id
+                    ? 'border-blue-500 bg-blue-500/10'
+                    : isDarkMode
+                      ? 'border-gray-700 hover:border-gray-600 hover:bg-gray-700/50'
+                      : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="contract"
+                  value={contract.id}
+                  checked={selectedId === contract.id}
+                  onChange={() => setSelectedId(contract.id)}
+                  className="w-5 h-5 text-blue-600 border-gray-300 focus:ring-blue-500"
+                />
+                <div className="flex-1">
+                  <p className={`font-semibold ${isDarkMode ? 'text-white' : 'text-gray-900'}`}>
+                    {contract.name || `Contrato ${contract.id}`}
+                  </p>
+                  <div className={`flex gap-4 text-sm mt-1 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                    <span>ID: {contract.id}</span>
+                    {contract.type && <span>Tipo: {contract.type}</span>}
+                  </div>
+                </div>
+                {selectedId === contract.id && (
+                  <Check className="w-5 h-5 text-blue-500" />
+                )}
+              </label>
+            ))}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className={`p-6 border-t ${isDarkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              disabled={loading}
+              className={`flex-1 py-3 rounded-lg font-semibold transition-colors ${
+                isDarkMode
+                  ? 'bg-gray-700 text-white hover:bg-gray-600'
+                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+              } ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={handleConfirm}
+              disabled={!selectedId || loading}
+              className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-white rounded-lg font-semibold transition-colors flex items-center justify-center gap-2"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Configurando...
+                </>
+              ) : (
+                <>
+                  Continuar
+                  <ArrowRight className="w-5 h-5" />
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 /**
  * ✨ ONBOARDING PAGE - Con paleta de colores HargosWeb
  *
@@ -260,6 +387,12 @@ const OnboardingPage = () => {
   });
   const [searchQuery, setSearchQuery] = useState('');
   const [showLimitModal, setShowLimitModal] = useState(false);
+
+  // Estado para selector de contratos
+  const [showContractSelector, setShowContractSelector] = useState(false);
+  const [availableContracts, setAvailableContracts] = useState([]);
+  const [pendingCompanyId, setPendingCompanyId] = useState(null);
+  const [contractLoading, setContractLoading] = useState(false);
 
   // Form data con persistencia en localStorage
   const [pemFile, setPemFile] = useState(null);
@@ -435,8 +568,8 @@ const OnboardingPage = () => {
     }
   };
 
-  const handleConfigure = async (e) => {
-    e.preventDefault();
+  const handleConfigure = async (e, selectedContractId = null) => {
+    if (e) e.preventDefault();
     setLoading(true);
     setError(null);
 
@@ -456,11 +589,17 @@ const OnboardingPage = () => {
         formData.append('activeCityIds', cityId);
       });
 
-      if (validationResult?.companyId) {
-        formData.append('companyId', validationResult.companyId);
-      }
-      if (validationResult?.suggestedContractId) {
-        formData.append('contractId', validationResult.suggestedContractId);
+      // Si tenemos un contractId seleccionado (del modal), usarlo
+      if (selectedContractId) {
+        formData.append('contractId', selectedContractId);
+        formData.append('companyId', pendingCompanyId || validationResult?.companyId);
+      } else {
+        if (validationResult?.companyId) {
+          formData.append('companyId', validationResult.companyId);
+        }
+        if (validationResult?.suggestedContractId) {
+          formData.append('contractId', validationResult.suggestedContractId);
+        }
       }
 
       const response = await fetch(`${API_URL}/tenant/onboarding/configure`, {
@@ -479,8 +618,16 @@ const OnboardingPage = () => {
 
       const result = await response.json();
 
-      if (result.configured) {
+      // Verificar si necesita selección de contrato
+      if (result.needsContractSelection) {
+        setAvailableContracts(result.contracts || []);
+        setPendingCompanyId(result.companyId);
+        setShowContractSelector(true);
+        setLoading(false);
+        return;
+      }
 
+      if (result.configured) {
         if (selectedCities && selectedCities.length > 0) {
           cacheActiveCities(selectedCities);
         }
@@ -497,7 +644,15 @@ const OnboardingPage = () => {
       setError(errorMessage);
     } finally {
       setLoading(false);
+      setContractLoading(false);
     }
+  };
+
+  // Callback cuando el usuario selecciona un contrato del modal
+  const handleContractSelected = async (contractId) => {
+    setContractLoading(true);
+    setShowContractSelector(false);
+    await handleConfigure(null, contractId);
   };
 
   const toggleCity = (cityId) => {
@@ -1053,6 +1208,16 @@ const OnboardingPage = () => {
         isOpen={showLimitModal}
         onClose={() => setShowLimitModal(false)}
         isDarkMode={isDarkMode}
+      />
+
+      {/* Modal de selección de contratos */}
+      <ContractSelectorModal
+        isOpen={showContractSelector}
+        onClose={() => setShowContractSelector(false)}
+        contracts={availableContracts}
+        onSelect={handleContractSelected}
+        isDarkMode={isDarkMode}
+        loading={contractLoading}
       />
     </div>
   );
