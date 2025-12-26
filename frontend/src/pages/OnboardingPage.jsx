@@ -392,6 +392,7 @@ const OnboardingPage = () => {
   const [showContractSelector, setShowContractSelector] = useState(false);
   const [availableContracts, setAvailableContracts] = useState([]);
   const [pendingCompanyId, setPendingCompanyId] = useState(null);
+  const [pendingPemFileId, setPendingPemFileId] = useState(null); // Para reenviar sin archivo
   const [contractLoading, setContractLoading] = useState(false);
 
   // Form data con persistencia en localStorage
@@ -568,7 +569,7 @@ const OnboardingPage = () => {
     }
   };
 
-  const handleConfigure = async (e, selectedContractId = null) => {
+  const handleConfigure = async (e, selectedContractId = null, pemFileIdParam = null) => {
     if (e) e.preventDefault();
     setLoading(true);
     setError(null);
@@ -578,7 +579,15 @@ const OnboardingPage = () => {
       const tenantId = getTenantId();
 
       const formData = new FormData();
-      formData.append('pemFile', pemFile);
+
+      // Si tenemos pemFileId (del reenvío), usarlo en lugar del archivo
+      const usePemFileId = pemFileIdParam || pendingPemFileId;
+      if (usePemFileId) {
+        formData.append('pemFileId', usePemFileId);
+      } else if (pemFile) {
+        formData.append('pemFile', pemFile);
+      }
+
       formData.append('clientId', clientId);
       formData.append('keyId', keyId);
       formData.append('emailDomain', emailDomain);
@@ -622,6 +631,7 @@ const OnboardingPage = () => {
       if (result.needsContractSelection) {
         setAvailableContracts(result.contracts || []);
         setPendingCompanyId(result.companyId);
+        setPendingPemFileId(result.pemFileId); // Guardar para reenvío
         setShowContractSelector(true);
         setLoading(false);
         return;
@@ -652,7 +662,8 @@ const OnboardingPage = () => {
   const handleContractSelected = async (contractId) => {
     setContractLoading(true);
     setShowContractSelector(false);
-    await handleConfigure(null, contractId);
+    // Pasar el pemFileId que guardamos cuando se detectaron múltiples contratos
+    await handleConfigure(null, contractId, pendingPemFileId);
   };
 
   const toggleCity = (cityId) => {
