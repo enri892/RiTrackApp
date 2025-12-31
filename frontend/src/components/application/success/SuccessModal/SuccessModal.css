@@ -56,6 +56,32 @@
     padding: 30px 30px 20px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, transparent 100%);
+    position: relative;
+}
+
+/* Botón de cerrar (X) en el header */
+.success-modal-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: transparent;
+    border: none;
+    color: #888;
+    font-size: 24px;
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    transition: all 0.3s;
+}
+
+.success-modal-close:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    transform: rotate(90deg);
 }
 
 /* Icono de éxito */
