@@ -1,0 +1,190 @@
+/* Pagination Component Styles - Professional Black Matte */
+.pagination-container {
+    background: linear-gradient(145deg, #2c2c2c, #1a1a1a);
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    text-align: center;
+    border: 1px solid #404040;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+}
+
+.pagination-info {
+    margin-bottom: 15px;
+}
+
+.pagination-info strong {
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.pagination-subtitle {
+    color: #b3b3b3;
+    font-size: 14px;
+    margin-top: 5px;
+}
+
+/* Custom pagination styles */
+.pagination-container .pagination {
+    --bs-pagination-bg: #333333;
+    --bs-pagination-border-color: #555555;
+    --bs-pagination-hover-color: #ffffff;
+    --bs-pagination-hover-bg: #404040;
+    --bs-pagination-hover-border-color: #666666;
+    --bs-pagination-focus-color: #ffffff;
+    --bs-pagination-focus-bg: #404040;
+    --bs-pagination-focus-box-shadow: 0 0 0 0.2rem rgba(255, 255, 255, 0.1);
+    --bs-pagination-active-color: #000000;
+    --bs-pagination-active-bg: #ffffff;
+    --bs-pagination-active-border-color: #ffffff;
+    --bs-pagination-disabled-color: #6c6c6c;
+    --bs-pagination-disabled-bg: #2a2a2a;
+    --bs-pagination-disabled-border-color: #444444;
+}
+
+.pagination-container .page-link {
+    color: #e0e0e0;
+    background-color: #333333;
+    border: 1px solid #555555;
+    transition: all 0.3s ease;
+    font-weight: 500;
+}
+
+.pagination-container .page-link:hover {
+    color: #ffffff;
+    background-color: #404040;
+    border-color: #666666;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.pagination-container .page-item.active .page-link {
+    color: #000000;
+    background-color: #ffffff;
+    border-color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(255, 255, 255, 0.2);
+}
+
+.pagination-container .page-item.disabled .page-link {
+    color: #6c6c6c;
+    background-color: #2a2a2a;
+    border-color: #444444;
+}
+
+.pagination-container .page-link:focus {
+    box-shadow: 0 0 0 0.2rem rgba(255, 255, 255, 0.1);
+}
+
+/* Responsive styles */
+@media (max-width: 768px) {
+    .pagination-container {
+        padding: 15px 10px;
+    }
+
+    .pagination-info {
+        margin-bottom: 12px;
+    }
+
+    .pagination-info strong {
+        font-size: 14px;
+    }
+
+    .pagination-subtitle {
+        font-size: 12px;
+    }
+
+    /* Reducir tamaño de botones en móvil */
+    .pagination-container .page-link {
+        padding: 0.4rem 0.6rem;
+        font-size: 0.875rem;
+        min-width: 32px;
+    }
+
+    /* Reducir gap entre botones */
+    .pagination-container .pagination {
+        gap: 0.25rem;
+        flex-wrap: wrap;
+    }
+
+    .pagination-container .page-item {
+        margin: 0;
+    }
+
+    /* Ocultar números de página lejanos en móvil */
+    .pagination-container .page-item {
+        display: none;
+    }
+
+    /* Mostrar botones de navegación (primeros 2 y últimos 2) */
+    .pagination-container .page-item:first-child,
+    .pagination-container .page-item:nth-child(2),
+    .pagination-container .page-item:last-child,
+    .pagination-container .page-item:nth-last-child(2) {
+        display: inline-block;
+    }
+
+    /* Mantener visible la página actual y una a cada lado */
+    .pagination-container .page-item.active {
+        display: inline-block;
+    }
+
+    /* Una página a la izquierda de la activa */
+    .pagination-container .page-item:has(+ .page-item.active) {
+        display: inline-block;
+    }
+
+    /* Una página a la derecha de la activa */
+    .pagination-container .page-item.active + .page-item {
+        display: inline-block;
+    }
+}
+
+@media (max-width: 480px) {
+    .pagination-container {
+        padding: 12px 8px;
+    }
+
+    .pagination-info strong {
+        font-size: 13px;
+    }
+
+    .pagination-subtitle {
+        font-size: 11px;
+    }
+
+    /* Botones aún más pequeños en pantallas muy pequeñas */
+    .pagination-container .page-link {
+        padding: 0.35rem 0.5rem;
+        font-size: 0.8rem;
+        min-width: 28px;
+    }
+
+    /* Ocultar números de página lejanos en móvil pequeño */
+    .pagination-container .page-item {
+        display: none;
+    }
+
+    /* Mostrar botones de navegación */
+    .pagination-container .page-item:first-child,
+    .pagination-container .page-item:nth-child(2),
+    .pagination-container .page-item:last-child,
+    .pagination-container .page-item:nth-last-child(2) {
+        display: inline-block;
+    }
+
+    /* Mantener visible la página actual y una a cada lado */
+    .pagination-container .page-item.active {
+        display: inline-block;
+    }
+
+    .pagination-container .page-item:has(+ .page-item.active) {
+        display: inline-block;
+    }
+
+    .pagination-container .page-item.active + .page-item {
+        display: inline-block;
+    }
+}

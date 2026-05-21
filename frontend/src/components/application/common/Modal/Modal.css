@@ -1,0 +1,54 @@
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.75);
+    z-index: var(--z-modal, 9999);
+    animation: fadeIn 0.2s ease-out;
+}
+
+.modal-container {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background-color: var(--color-bg-primary);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-lg);
+    z-index: calc(var(--z-modal, 9999) + 1);
+    display: flex;
+    flex-direction: column;
+    animation: slideIn 0.3s ease-out;
+    border: 1px solid var(--color-border);
+    max-height: 90vh;
+}
+
+/* Tamaños */
+.modal-small { width: 90%; max-width: 400px; }
+.modal-medium { width: 90%; max-width: 600px; }
+.modal-large { width: 90%; max-width: 900px; }
+.modal-xl { width: 90%; max-width: 1200px; }
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--spacing-lg);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--spacing-lg);
+}
+
+.modal-footer {
+    padding: var(--spacing-lg);
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--spacing-md);
+}

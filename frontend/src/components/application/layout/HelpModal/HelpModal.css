@@ -1,0 +1,321 @@
+/* HelpModal.css */
+
+.help-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 1rem;
+  animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.help-modal-content {
+  background: #1a1a1a;
+  border: 1px solid #333333;
+  border-radius: 12px;
+  max-width: 900px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Header */
+.help-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem 2rem;
+  border-bottom: 1px solid #333333;
+}
+
+.help-modal-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+}
+
+.help-modal-close {
+  background: transparent;
+  border: none;
+  color: #888888;
+  cursor: pointer;
+  padding: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.help-modal-close:hover {
+  background: #333333;
+  color: #ffffff;
+}
+
+/* Body */
+.help-modal-body {
+  padding: 2rem;
+}
+
+.help-modal-intro {
+  font-size: 1rem;
+  color: #d0d0d0;
+  margin: 0 0 2rem 0;
+  text-align: center;
+}
+
+/* Contact Grid */
+.help-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+/* Contact Single - para cuando solo hay un método de contacto */
+.help-contact-single {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+  flex-wrap: wrap;
+}
+
+.help-contact-single .help-contact-card {
+  max-width: 350px;
+  width: 100%;
+  flex: 1;
+  min-width: 280px;
+}
+
+.help-contact-card {
+  background: #0f0f0f;
+  border: 1px solid #333333;
+  border-radius: 8px;
+  padding: 1.5rem;
+  text-align: center;
+  transition: all 0.2s ease;
+}
+
+.help-contact-card:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1);
+}
+
+.help-contact-icon {
+  width: 48px;
+  height: 48px;
+  background: rgba(59, 130, 246, 0.1);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1rem;
+  color: #3b82f6;
+}
+
+.help-contact-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0 0 0.5rem 0;
+}
+
+.help-contact-description {
+  font-size: 0.875rem;
+  color: #888888;
+  margin: 0 0 1rem 0;
+  line-height: 1.5;
+}
+
+.help-contact-link {
+  display: inline-block;
+  color: #3b82f6;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.help-contact-link:hover {
+  color: #60a5fa;
+  text-decoration: underline;
+}
+
+.help-contact-button {
+  background: #3b82f6;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.help-contact-button:hover {
+  background: #2563eb;
+  transform: translateY(-1px);
+}
+
+/* FAQ Section */
+.help-faq-section {
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid #333333;
+}
+
+.help-faq-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0 0 1.5rem 0;
+}
+
+.help-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.help-faq-item {
+  background: #0f0f0f;
+  border: 1px solid #333333;
+  border-radius: 8px;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.help-faq-item:hover {
+  border-color: #444444;
+}
+
+.help-faq-question-btn {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 1.25rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.2s ease;
+}
+
+.help-faq-question-btn:hover {
+  background: #1a1a1a;
+}
+
+.help-faq-question {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0;
+  flex: 1;
+  padding-right: 1rem;
+}
+
+.help-faq-icon {
+  width: 20px;
+  height: 20px;
+  color: #888888;
+  transition: transform 0.3s ease;
+  flex-shrink: 0;
+}
+
+.help-faq-icon.expanded {
+  transform: rotate(180deg);
+}
+
+.help-faq-answer-wrapper {
+  padding: 0 1.25rem 1.25rem 1.25rem;
+  animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.help-faq-answer {
+  font-size: 0.875rem;
+  color: #b0b0b0;
+  margin: 0;
+  line-height: 1.6;
+}
+
+/* Footer */
+.help-modal-footer {
+  padding: 1.5rem 2rem;
+  border-top: 1px solid #333333;
+  text-align: center;
+}
+
+.help-modal-footer-text {
+  font-size: 0.875rem;
+  color: #666666;
+  margin: 0;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .help-modal-content {
+    max-height: 95vh;
+  }
+
+  .help-modal-header {
+    padding: 1.25rem 1.5rem;
+  }
+
+  .help-modal-title {
+    font-size: 1.25rem;
+  }
+
+  .help-modal-body {
+    padding: 1.5rem;
+  }
+
+  .help-contact-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .help-faq-title {
+    font-size: 1.125rem;
+  }
+}

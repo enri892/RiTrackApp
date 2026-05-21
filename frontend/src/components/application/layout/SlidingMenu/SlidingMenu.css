@@ -1,0 +1,364 @@
+/* SlidingMenu.css */
+
+/* Overlay de fondo */
+.sliding-menu-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    z-index: 9998;
+}
+
+/* Contenedor principal del menú */
+.sliding-menu {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 350px;
+    height: 100vh;
+    background: linear-gradient(145deg, #2d2d2d 0%, #1f1f1f 100%);
+    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.4);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #404040;
+    transform: translateX(-100%);
+}
+
+/* Header del menú */
+.sliding-menu-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 24px;
+    background: linear-gradient(135deg, #3a3a3a 0%, #2a2a2a 100%);
+    border-bottom: 1px solid #404040;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.sliding-menu-header h3 {
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0;
+    font-family: 'Montserrat', sans-serif;
+}
+
+.sliding-menu-close {
+    background: transparent;
+    border: none;
+    color: #888888;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 6px;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sliding-menu-close:hover {
+    background-color: #dc2626;
+    color: white;
+    transform: scale(1.1);
+}
+
+/* Contenido del menú */
+.sliding-menu-content {
+    flex: 1;
+    padding: 16px 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #555555 transparent;
+}
+
+.sliding-menu-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sliding-menu-content::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sliding-menu-content::-webkit-scrollbar-thumb {
+    background-color: #555555;
+    border-radius: 3px;
+}
+
+/* Items del menú */
+.sliding-menu-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 16px 24px;
+    background: transparent;
+    border: none;
+    color: #e0e0e0;
+    cursor: pointer;
+    transition: all 0.2s ease; /* Reducido de 0.3s a 0.2s */
+    text-align: left;
+    position: relative;
+    overflow: hidden;
+}
+
+.sliding-menu-item::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    width: 4px;
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    transform: scaleY(0);
+    transition: transform 0.2s ease; /* Reducido de 0.3s a 0.2s */
+}
+
+.sliding-menu-item:hover {
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, rgba(29, 78, 216, 0.08) 100%); /* Reducido de 0.1 a 0.08 */
+    color: #ffffff;
+    padding-left: 28px; /* Reducido de 32px a 28px */
+}
+
+.sliding-menu-item:hover::before {
+    transform: scaleY(1);
+}
+
+.sliding-menu-item:active {
+    transform: scale(0.99); /* Reducido de 0.98 a 0.99 */
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(29, 78, 216, 0.12) 100%); /* Reducido de 0.2 a 0.12 */
+}
+
+/* Icono del item */
+.sliding-menu-item-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #404040 0%, #353535 100%);
+    border-radius: 12px;
+    margin-right: 16px;
+    color: #a0a0a0;
+    transition: all 0.2s ease; /* Reducido de 0.3s a 0.2s */
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15); /* Reducido de 0.2 a 0.15 */
+}
+
+.sliding-menu-item:hover .sliding-menu-item-icon {
+    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+    color: white;
+    transform: scale(1.05); /* Reducido de 1.1 a 1.05 */
+    box-shadow: 0 3px 8px rgba(59, 130, 246, 0.2); /* Reducido de 0.3 a 0.2 */
+}
+
+/* Texto del item */
+.sliding-menu-item-text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sliding-menu-item-label {
+    font-size: 16px;
+    font-weight: 600;
+    color: inherit;
+    transition: color 0.2s ease; /* Reducido de 0.3s a 0.2s */
+}
+
+.sliding-menu-item-description {
+    font-size: 13px;
+    color: #888888;
+    transition: color 0.2s ease; /* Reducido de 0.3s a 0.2s */
+}
+
+.sliding-menu-item:hover .sliding-menu-item-description {
+    color: #b0b0b0;
+}
+
+/* Flecha del item */
+.sliding-menu-item-arrow {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #666666;
+    transition: all 0.2s ease; /* Reducido de 0.3s a 0.2s */
+}
+
+.sliding-menu-item:hover .sliding-menu-item-arrow {
+    color: #3b82f6;
+    transform: translateX(2px); /* Reducido de 4px a 2px */
+}
+
+/* Disabled state for blocked items */
+.sliding-menu-item.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.sliding-menu-item.disabled .sliding-menu-item-icon {
+    background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%);
+    color: #fca5a5;
+}
+
+.sliding-menu-item.disabled .sliding-menu-item-label {
+    color: #b91c1c;
+}
+
+.sliding-menu-item.disabled .sliding-menu-item-description {
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.sliding-menu-item.disabled::before {
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+    transform: scaleY(1);
+}
+
+/* Footer del menú */
+.sliding-menu-footer {
+    padding: 20px 24px;
+    border-top: 1px solid #404040;
+    background: linear-gradient(135deg, #252525 0%, #1a1a1a 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* Botón de logout */
+.sliding-menu-logout {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    border: none;
+    border-radius: 8px;
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 4px rgba(59, 130, 246, 0.15);
+    font-family: inherit;
+}
+
+.sliding-menu-logout:hover {
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(59, 130, 246, 0.3);
+}
+
+.sliding-menu-logout:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 4px rgba(59, 130, 246, 0.15);
+}
+
+.sliding-menu-logout-icon {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    transition: all 0.2s ease; /* Reducido de 0.3s a 0.2s */
+}
+
+.sliding-menu-logout:hover .sliding-menu-logout-icon {
+    background: rgba(255, 255, 255, 0.2);
+    transform: scale(1.05); /* Reducido de 1.1 a 1.05 */
+}
+
+/* Versión con corazón */
+.sliding-menu-version {
+    color: #666666;
+    font-size: 12px;
+    text-align: center;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.sliding-menu-heart {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: heartbeat 2s ease-in-out infinite; /* Más lento que antes */
+}
+
+@keyframes heartbeat {
+    0%, 40%, 80%, 100% {
+        transform: scale(1);
+    }
+    20%, 60% {
+        transform: scale(1.15); /* Reducido de 1.3 a 1.15 */
+    }
+}
+
+/* Animaciones */
+@keyframes slideIn {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(0);
+    }
+}
+
+@keyframes slideOut {
+    from {
+        transform: translateX(0);
+    }
+    to {
+        transform: translateX(-100%);
+    }
+}
+
+/* Responsivo */
+@media (max-width: 768px) {
+    .sliding-menu {
+        width: 280px;
+    }
+    
+    .sliding-menu-header {
+        padding: 20px;
+    }
+    
+    .sliding-menu-item {
+        padding: 14px 20px;
+    }
+    
+    .sliding-menu-item:hover {
+        padding-left: 28px;
+    }
+    
+    .sliding-menu-item-icon {
+        width: 40px;
+        height: 40px;
+        margin-right: 12px;
+    }
+    
+    .sliding-menu-item-label {
+        font-size: 15px;
+    }
+    
+    .sliding-menu-item-description {
+        font-size: 12px;
+    }
+}
+
+
+@media (max-width: 480px) {
+    .sliding-menu {
+        width: 260px;
+    }
+}

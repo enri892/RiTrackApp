@@ -1,0 +1,446 @@
+/* 🎯 LAYOUT PRINCIPAL - Sin scroll en el contenedor raíz */
+#filter {
+    /* Removemos los estilos de scroll del contenedor principal */
+    /* Ya no necesita width, height, overflow, etc. */
+}
+
+/* ========================================
+   CONTENEDORES PRINCIPALES
+   ======================================== */
+
+.filter-main-container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: #2d2d2d;
+    color: #333;
+    overflow: hidden;
+}
+
+.filter-header {
+    flex-shrink: 0;
+    height: 60px;
+    padding: 0 20px;
+    background-color: #667eea;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    z-index: 11;
+}
+
+.filter-header-logo {
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: white;
+}
+
+.filter-header-tenant {
+    padding: 0.3rem 0.7rem;
+    background-color: rgba(255, 255, 255, 0.25);
+    border-radius: 0.375rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: white;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.filter-searchbar-container {
+    flex-shrink: 0;
+    padding: 20px;
+    background-color: #2d2d2d;
+    border-bottom: 1px solid #838383ff;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    z-index: 10;
+}
+
+.filter-search-input {
+    background: #2d2d2d;
+    color: #ffffffb9;
+    border: 1px solid #7c7c7cff;
+    padding: 8px 12px;
+    border-radius: 4px;
+    outline: none;
+}
+
+.filter-toggle-icon-visible {
+    display: block;
+}
+
+.filter-toggle-icon-hidden {
+    display: none;
+}
+
+.filter-scroll-container {
+    flex: 1;
+    overflow: hidden auto;
+    background-color: #2d2d2d;
+    min-height: 0;
+}
+
+.filter-form-animation-container {
+    overflow: hidden;
+    height: 0;
+    opacity: 0;
+    background-color: black;
+}
+
+.filter-form-animation-container.visible {
+    height: auto;
+    opacity: 1;
+}
+
+.filter-content-padding {
+    padding: 20px;
+}
+
+/* 📋 ESTILOS DEL FORMULARIO */
+.form-container {
+    max-width: 400px;
+    margin: 50px auto;
+    background-color: #1a1a1a;
+    padding: 30px 40px;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+    border: 1px solid #2a2a2a;
+}
+
+.form-container h2 {
+    text-align: center;
+    margin-bottom: 20px;
+    color: #ffffff;
+}
+
+#riderForm {
+    background: #141414;
+    padding: 20px;
+    border-radius: 8px;
+    border: 1px solid #2a2a2a;
+    margin-top: 15px; /* Separación del search bar */
+}
+
+#riderForm label {
+    display: block;
+    margin-bottom: 6px;
+    color: #b0b0b0;
+    font-weight: 600;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#riderForm input,
+#riderForm select,
+#riderForm textarea {
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: 15px;
+    border: 1px solid #333333;
+    border-radius: 6px;
+    font-size: 14px;
+    transition: border-color 0.3s, box-shadow 0.3s, background-color 0.3s;
+    background-color: #252525;
+    color: #e0e0e0;
+}
+
+#riderForm input:focus,
+#riderForm select:focus,
+#riderForm textarea:focus {
+    border-color: #4a9eff;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(74, 158, 255, 0.15);
+    background-color: #2a2a2a;
+}
+
+#riderForm input::placeholder {
+    color: #666666;
+    font-style: italic;
+}
+
+#riderForm select {
+    cursor: pointer;
+    padding-right: 30px;
+}
+
+#riderForm select option {
+    color: #e0e0e0;
+    background-color: #1a1a1a;
+}
+
+#riderForm textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+#riderForm button {
+    padding: 12px 20px;
+    background-color: #3b82f6;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#riderForm button:hover {
+    background-color: #2563eb;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(59, 130, 246, 0.3);
+}
+
+#riderForm button:active {
+    transform: translateY(0);
+}
+
+/* Botón secundario (Limpiar) */
+#riderForm button[style*="background-color: #6c757d"] {
+    background-color: #404040 !important;
+}
+
+#riderForm button[style*="background-color: #6c757d"]:hover {
+    background-color: #505050 !important;
+    box-shadow: 0 4px 8px rgba(64, 64, 64, 0.3) !important;
+}
+
+/* 📱 RESPONSIVE para el grid del formulario */
+@media (max-width: 768px) {
+    #riderForm div[style*="grid-template-columns"] {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+/* 📊 ESTILOS para mensajes de estado */
+.status-message {
+    padding: 15px;
+    border-radius: 8px;
+    margin: 15px 0;
+    font-weight: 500;
+    text-align: center;
+}
+
+.status-success {
+    background-color: #14532d;
+    color: #86efac;
+    border: 1px solid #166534;
+}
+
+.status-empty {
+    background-color: #1a1a1a;
+    color: #a0a0a0;
+    border: 1px solid #2a2a2a;
+}
+
+/* 🗂️ GRID DE RIDERS - Optimizado para scroll */
+.riders-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 15px;
+    padding: 0; /* Removemos padding extra ya que el contenedor padre tiene padding */
+}
+
+/* 🎬 ANIMACIONES para mostrar/ocultar el formulario */
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        height: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        height: auto;
+        transform: translateY(0);
+    }
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 1;
+        height: auto;
+        transform: translateY(0);
+    }
+    to {
+        opacity: 0;
+        height: 0;
+        transform: translateY(-10px);
+    }
+}
+
+/* 🔘 ESTILOS para botones de acción */
+.action-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.btn-primary {
+    background-color: #3b82f6;
+    border-color: #2563eb;
+}
+
+.btn-primary:hover {
+    background-color: #2563eb;
+}
+
+.btn-secondary {
+    background-color: #404040;
+    border-color: #333333;
+}
+
+.btn-secondary:hover {
+    background-color: #505050;
+}
+
+.btn-danger {
+    background-color: #dc2626;
+    border-color: #b91c1c;
+}
+
+.btn-danger:hover {
+    background-color: #b91c1c;
+}
+
+/* 💡 TOOLTIP para ayuda */
+.tooltip-help {
+    position: relative;
+    display: inline-block;
+    cursor: help;
+}
+
+.tooltip-help:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: #0f0f0f;
+    color: #e0e0e0;
+    padding: 5px 10px;
+    border-radius: 4px;
+    white-space: nowrap;
+    z-index: 1000;
+    font-size: 12px;
+    border: 1px solid #2a2a2a;
+}
+
+/* 📜 SCROLLBAR en el lado izquierdo para la sección de riders */
+.filter-scroll-container {
+    direction: rtl; /* Invierte la dirección para mover scrollbar a la izquierda */
+}
+
+/* Restaurar la dirección del contenido dentro */
+.filter-scroll-container > * {
+    direction: ltr;
+}
+
+.filter-scroll-container::-webkit-scrollbar {
+    width: 8px;
+}
+
+.filter-scroll-container::-webkit-scrollbar-track {
+    background: #0f0f0f;
+    border-radius: 3px;
+}
+
+.filter-scroll-container::-webkit-scrollbar-thumb {
+    background: #333333;
+    border-radius: 3px;
+}
+
+.filter-scroll-container::-webkit-scrollbar-thumb:hover {
+    background: #444444;
+}
+
+/* 🎯 LOADING STATE - Ajustes para el nuevo layout */
+.loading-container {
+    padding: 20px;
+    text-align: center;
+    color: #e0e0e0;
+}
+
+/* Loading message específico */
+div[style*="backgroundColor: '#fff3cd'"] {
+    background-color: #422006 !important;
+    color: #fbbf24 !important;
+    border: 1px solid #78350f !important;
+}
+
+/* 🚫 ERROR STATE - Ajustes para el nuevo layout */
+.error-container {
+    padding: 20px;
+    text-align: center;
+    background-color: #450a0a;
+    border: 1px solid #7f1d1d;
+    border-radius: 8px;
+    color: #fca5a5;
+    margin: 15px 0;
+}
+
+/* No results container */
+div[style*="backgroundColor: #f8f9fa"] {
+    background-color: #1a1a1a !important;
+    border: 1px solid #2a2a2a !important;
+    color: #a0a0a0 !important;
+}
+
+/* Pagination container */
+div[style*="backgroundColor: '#e7f3ff'"] {
+    background-color: #1e3a8a !important;
+    color: #93c5fd !important;
+    border: 1px solid #1e40af !important;
+}
+
+/* 📱 RESPONSIVE AJUSTES */
+@media (max-width: 768px) {
+    .riders-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+}
+
+/* Ajustes para el contenedor principal del Filter */
+div[style*="backgroundColor: 'white'"] {
+    background-color: #0f0f0f !important;
+}
+
+div[style*="backgroundColor: '#f8f9fa'"] {
+    background-color: #141414 !important;
+}
+
+/* Ajustes para el panel lateral completo */
+div[style*="backgroundColor: \"white\""] {
+    background-color: #0f0f0f !important;
+    color: #e0e0e0 !important;
+}
+
+/* Borde inferior del search bar */
+div[style*="borderBottom: '1px solid #e9ecef'"] {
+    border-bottom: 1px solid #2a2a2a !important;
+}
+
+/* Shadow del search bar */
+div[style*="boxShadow: '0 2px 4px rgba(0,0,0,0.05)'"] {
+    box-shadow: 0 2px 4px rgba(0,0,0,0.3) !important;
+}
+
+/* ========================================
+   OCULTAR HEADER DE RITRACK EN RESPONSIVE
+   ======================================== */
+
+/* Selector para el header de RiTrack en el Filter */
+.ritrack-filter-header {
+    display: flex;
+}
+
+/* En pantallas pequeñas (tablets y móviles), ocultar el header del sidebar */
+@media (max-width: 1683px) {
+    .ritrack-filter-header {
+        display: none !important;
+    }
+}
+

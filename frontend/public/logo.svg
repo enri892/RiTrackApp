@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Capa_1" data-name="Capa 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 133.1 81.11">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #d5f451;
+      }
+
+      .cls-1, .cls-2, .cls-3, .cls-4 {
+        stroke-width: 0px;
+      }
+
+      .cls-2 {
+        fill: #191971;
+      }
+
+      .cls-3 {
+        fill: #0036cc;
+      }
+
+      .cls-4 {
+        fill: #fe5d53;
+      }
+    </style>
+  </defs>
+  <g>
+    <circle class="cls-1" cx="89.73" cy="5.79" r="1.74"/>
+    <circle class="cls-1" cx="43.38" cy="5.79" r="1.74"/>
+    <circle class="cls-1" cx="20.2" cy="40.55" r="1.74"/>
+    <circle class="cls-1" cx="66.55" cy="40.55" r="1.74"/>
+    <circle class="cls-1" cx="112.9" cy="40.55" r="1.74"/>
+    <circle class="cls-3" cx="89.73" cy="75.32" r="1.74"/>
+    <circle class="cls-3" cx="43.38" cy="75.32" r="1.74"/>
+    <rect class="cls-4" x="37.58" y="0" width="11.59" height="11.59" rx="5.79" ry="5.79"/>
+    <rect class="cls-4" x="83.93" y="0" width="11.59" height="11.59" rx="5.79" ry="5.79"/>
+    <rect class="cls-4" x="107.11" y="34.76" width="11.59" height="11.59" rx="5.79" ry="5.79"/>
+    <rect class="cls-4" x="14.41" y="34.76" width="11.59" height="11.59" rx="5.79" ry="5.79"/>
+    <rect class="cls-4" x="37.58" y="69.52" width="11.59" height="11.59" rx="5.79" ry="5.79"/>
+    <rect class="cls-4" x="83.93" y="69.52" width="11.59" height="11.59" rx="5.79" ry="5.79"/>
+    <rect class="cls-1" x="60.76" y="34.76" width="11.59" height="11.59" rx="5.79" ry="5.79"/>
+    <rect class="cls-2" x="26" y="45.4" width="11.59" height="25.07" rx="5.79" ry="5.79" transform="translate(-26.8 27.36) rotate(-33.69)"/>
+    <rect class="cls-2" x="88.78" y="52.14" width="25.07" height="11.59" rx="5.79" ry="5.79" transform="translate(-3.09 110.1) rotate(-56.31)"/>
+    <rect class="cls-2" x="19.26" y="17.38" width="25.07" height="11.59" rx="5.79" ry="5.79" transform="translate(-5.13 36.77) rotate(-56.31)"/>
+    <rect class="cls-2" x="95.52" y="10.64" width="11.59" height="25.07" rx="5.79" ry="5.79" transform="translate(4.16 60.09) rotate(-33.69)"/>
+    <rect class="cls-2" x="44.27" y="53.72" width="20.74" height="9.59" rx="4.79" ry="4.79" transform="translate(-24.35 71.52) rotate(-56.31)"/>
+    <rect class="cls-2" x="49.85" y="12.22" width="9.59" height="20.74" rx="4.79" ry="4.79" transform="translate(-3.36 34.11) rotate(-33.69)"/>
+    <rect class="cls-2" x="68.62" y="18.25" width="20.14" height="9.31" rx="4.66" ry="4.66" transform="translate(15.98 75.67) rotate(-56.31)"/>
+    <rect class="cls-2" x="73.66" y="48.14" width="9.59" height="20.74" rx="4.79" ry="4.79" transform="translate(-19.28 53.35) rotate(-33.69)"/>
+    <path class="cls-4" d="m67.43,34.27l2.2-.64c2.36-.69,4.55,1.5,3.86,3.86l-.64,2.2c-.17.57-.17,1.18,0,1.75l.64,2.2c.69,2.36-1.5,4.55-3.86,3.86l-2.2-.64c-.57-.17-1.18-.17-1.75,0l-2.2.64c-2.36.69-4.55-1.5-3.86-3.86l.64-2.2c.17-.57.17-1.18,0-1.75l-.64-2.2c-.69-2.36,1.5-4.55,3.86-3.86l2.2.64c.57.17,1.18.17,1.75,0Z"/>
+    <rect class="cls-2" x="54.96" y="69.52" width="23.17" height="11.59" rx="5.5" ry="5.5"/>
+    <rect class="cls-2" x="54.96" y="0" width="23.17" height="11.59" rx="5.5" ry="5.5"/>
+  </g>
+</svg>
